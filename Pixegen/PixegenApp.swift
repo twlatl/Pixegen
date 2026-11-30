@@ -266,6 +266,8 @@ struct PixegenApp: App {
                     Button("Content-Aware Fill…") { session.beginFilter(.contentAwareFill) }
                         .configuredKeyboardShortcut(.delete, modifiers: .shift).disabled(!session.canContentAwareFill)
                 }
+                // Grouped: a commands builder takes at most ten items, and the Layer menu was the eleventh.
+                Group {
                 CommandMenu("Select") {
                     // A field being edited keeps its own Select All: offer it to the responder chain
                     // first, which covers every kind of text control rather than NSTextView alone,
@@ -428,6 +430,7 @@ struct PixegenApp: App {
                         session.deleteLayerOrMask()
                     }
                         .disabled(!session.canEditLayers || session.activeLayer == nil)
+                }
                 }
             }
     }
