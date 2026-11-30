@@ -105,10 +105,6 @@ struct ContentView: View {
                 }
             }
             HStack(spacing: 0) {
-                if !session.canvasOnly {
-                    ToolRail(session: session)
-                    Divider()
-                }
                 VStack(spacing: 0) {
                     if session.showsRulers, session.document != nil, !session.canvasOnly {
                         HStack(spacing: 0) {
@@ -196,6 +192,13 @@ struct ContentView: View {
                 Divider()
                 // Keeps its own height however short the window gets; the tools scroll instead.
                 statusBar.fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        // The tools float over the editor instead of taking a column: the canvas uses that width, and the rail
+        // can be dragged anywhere in here, including over the canvas.
+        .overlay {
+            if !session.canvasOnly {
+                FloatingToolRail(session: session, canvasFrame: canvasFrame)
             }
         }
     }
