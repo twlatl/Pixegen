@@ -98,7 +98,8 @@ struct ContentView: View {
     @ViewBuilder private var editorStack: some View {
         VStack(spacing: 0) {
             if !session.canvasOnly {
-                toolHeaders
+                // New Canvas fills the editor. The tool bar and the side panels come back with the document.
+                if session.document != nil { toolHeaders }
                 if let workspace = applicationDelegate?.workspace, let tab {
                     DocumentTabBar(workspace: workspace, tab: tab)
                     Divider()
@@ -167,7 +168,7 @@ struct ContentView: View {
                             .releasesFocusOnCommit(session)
                     }
                 }
-                if !session.canvasOnly {
+                if !session.canvasOnly, session.document != nil {
                     PanelResizeEdge(width: $layersPanelWidth, range: LayersPanel.widths)
                     // Clamped: a width saved when the panel could go narrower is brought into range.
                     let panelWidth = min(LayersPanel.widths.upperBound, max(LayersPanel.widths.lowerBound, layersPanelWidth))
@@ -197,7 +198,7 @@ struct ContentView: View {
         // The tools float over the editor instead of taking a column: the canvas uses that width, and the rail
         // can be dragged anywhere in here, including over the canvas.
         .overlay {
-            if !session.canvasOnly {
+            if !session.canvasOnly, session.document != nil {
                 FloatingToolRail(session: session, canvasFrame: canvasFrame)
             }
         }
