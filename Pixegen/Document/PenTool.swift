@@ -559,6 +559,48 @@ extension EditorSession {
         } catch { brushError = error.localizedDescription }
     }
 
+    /// An editable custom shape from pen knots in canvas pixels: the layer the Pen finishes with, without a drag.
+    /// A handle left unset sits on its anchor, which is a corner. Returns false and sets `brushError` when the path
+    /// can't become a layer — a straight line across or down has nothing to fill.
+    @discardableResult
+    func addShapePath(_ knots: [ShapeOutline.Knot], closed: Bool, color: PaletteColor) -> Bool {
+        brushError = nil
+        guard canEditLayers, document != nil else {
+            brushError = "Finish the current editor operation and make sure a project is open."
+            return false
+        }
+        guard (2...ShapeOutline.maxKnots).contains(knots.count) else {
+            brushError = "A path needs between 2 and \(ShapeOutline.maxKnots) knots."
+            return false
+        }
+        let subpath = ShapeOutline.Subpath(closed: closed, knots: knots)
+        guard let outline = ShapeOutline.normalized([subpath]) else {
+            brushError = "That path is a straight line across or down, with nothing to fill. Give it some width and height."
+            return false
+        }
+        var style = LayerShapeStyle(kind: .custom, red: color.red, green: color.green, blue: color.blue, cornerRadius: 0)
+        style.outline = outline
+        let box = ShapeOutline.path(of: [subpath]).boundingBoxOfPath
+        let size = CGSize(width: max(1, box.width.rounded()), height: max(1, box.height.rounded()))
+        guard Int(size.width) * Int(size.height) <= Self.maxShapePixels else {
+            brushError = "That shape is too large. A shape can cover up to \(DocumentLimits.maxSurfaceMegapixels) megapixels."
+            return false
+        }
+        do {
+            let image = try Self.shapeImage(style, size: size)
+            addPixelLayer(image, at: box.origin, name: nextShapeName("Shape"), editName: "Pen",
+                          dropsSelection: false, shape: LayerShape(style: style, image: image))
+            guard activeLayer?.liveShape?.style.kind == .custom else {
+                brushError = "Pixegen couldn't create the path."
+                return false
+            }
+            return true
+        } catch {
+            brushError = error.localizedDescription
+            return false
+        }
+    }
+
     /// Shapes whose paths Add and Delete Anchor Point work on, in the order they're tried: the active one, then the
     /// rest from the top down. Lines have just their two ends, so they're left out.
     private var anchorEditCandidates: [ImageLayer] {

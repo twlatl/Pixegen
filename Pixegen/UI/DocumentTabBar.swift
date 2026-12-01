@@ -54,7 +54,7 @@ private struct DocumentTabItem: View {
         .frame(width: DocumentTabBar.tabWidth, height: DocumentTabBar.height)
         .overlay(alignment: .leading) { closeButton.padding(.leading, Self.closeInset) }
         .font(.system(size: 12, weight: isActive ? .semibold : .regular))
-        .foregroundStyle(isActive ? Color.white : Color.secondary)
+        .foregroundStyle(isActive ? Color.primary : Color.secondary)
         .background(isActive ? Color.white.opacity(0.09) : hovering ? Color.white.opacity(0.04) : .clear)
         .overlay { if targeted { Rectangle().strokeBorder(Color.accentColor, lineWidth: 2) } }
         .contentShape(Rectangle())

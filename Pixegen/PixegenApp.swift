@@ -10,9 +10,10 @@ struct PixegenApp: App {
     private var session: EditorSession { applicationDelegate.session }
     var body: some Scene {
         // Projects open in windows of their own, grouped as native tabs, made by the app delegate (see ProjectWindows):
-        // a SwiftUI window scene can't be told to open each one as a tab. This scene is only for the menus; it has
-        // nothing to set, and its Settings item is taken out below.
-        Settings { EmptyView() }
+        // a SwiftUI window scene can't be told to open each one as a tab. This scene is the menus, and Settings (⌘,).
+        Settings {
+            PixegenSettingsView(updater: applicationDelegate.updater).roundedControls()
+        }
             .commands {
                 CommandGroup(replacing: .undoRedo) {
                     // Dialog text fields keep native text undo; document history
@@ -98,7 +99,6 @@ struct PixegenApp: App {
                     CommandGroup(after: .appInfo) {
                         Button("Check for Updates…") { applicationDelegate.updater.checkForUpdates() }
                     }
-                    CommandGroup(replacing: .appSettings) {}
                     CommandGroup(after: .toolbar) {
                         Button("Search Commands…") {
                             CommandPaletteController.shared.toggle(session: session, over: applicationDelegate.projects.window)

@@ -1090,8 +1090,22 @@ final class CanvasView: NSView {
         }
     }
 
-    /// The gray around the canvas, black in Canvas Only (F).
-    private var surround: CGFloat { session.canvasOnly ? 0 : 0.105 }
+    /// The gray around the canvas, black in Canvas Only (F). Light mode uses a pale surround; Dark keeps 0.105.
+    private var surround: CGFloat {
+        if session.canvasOnly { return 0 }
+        return PixegenAppearance.isLight(effectiveAppearance) ? PixegenAppearance.lightSurround : 0.105
+    }
+    private var checkerboardBase: CGFloat {
+        PixegenAppearance.isLight(effectiveAppearance) ? PixegenAppearance.lightCheckerboard.base : 0.30
+    }
+    private var checkerboardAlternate: CGFloat {
+        PixegenAppearance.isLight(effectiveAppearance) ? PixegenAppearance.lightCheckerboard.alternate : 0.35
+    }
+
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        needsDisplay = true
+    }
 
     override func draw(_ dirtyRect: NSRect) {
         // The grid and a text frame being dragged follow the pixels under them.
@@ -1115,7 +1129,7 @@ final class CanvasView: NSView {
         context.restoreGState()
         context.saveGState()
         context.clip(to: rect.intersection(dirtyRect))
-        context.setFillColor(NSColor(white: 0.30, alpha: 1).cgColor)
+        context.setFillColor(NSColor(white: checkerboardBase, alpha: 1).cgColor)
         context.fill(rect)
         // Work scales with the visible viewport, not document dimensions.
         let tile: CGFloat = 10
@@ -1125,7 +1139,7 @@ final class CanvasView: NSView {
             let maxX = Int(ceil((visible.maxX - rect.minX) / tile))
             let minY = Int(floor((visible.minY - rect.minY) / tile))
             let maxY = Int(ceil((visible.maxY - rect.minY) / tile))
-            context.setFillColor(NSColor(white: 0.35, alpha: 1).cgColor)
+            context.setFillColor(NSColor(white: checkerboardAlternate, alpha: 1).cgColor)
             for row in minY..<maxY {
                 for column in minX..<maxX where (row + column).isMultiple(of: 2) {
                     context.fill(CGRect(x: rect.minX + CGFloat(column) * tile,
@@ -3297,10 +3311,10 @@ extension CanvasView {
             .transformed(by: CGAffineTransform(translationX: 0, y: 3 * device)).applyingGaussianBlur(sigma: 7 * device)
         frame = shadow.composited(over: frame)
         let tile = 10 * device
-        let squares = gray(0.35).cropped(to: CGRect(x: 0, y: 0, width: tile, height: tile))
-            .composited(over: gray(0.30).cropped(to: CGRect(x: tile, y: 0, width: tile, height: tile)))
-            .composited(over: gray(0.30).cropped(to: CGRect(x: 0, y: tile, width: tile, height: tile)))
-            .composited(over: gray(0.35).cropped(to: CGRect(x: tile, y: tile, width: tile, height: tile)))
+        let squares = gray(checkerboardAlternate).cropped(to: CGRect(x: 0, y: 0, width: tile, height: tile))
+            .composited(over: gray(checkerboardBase).cropped(to: CGRect(x: tile, y: 0, width: tile, height: tile)))
+            .composited(over: gray(checkerboardBase).cropped(to: CGRect(x: 0, y: tile, width: tile, height: tile)))
+            .composited(over: gray(checkerboardAlternate).cropped(to: CGRect(x: tile, y: tile, width: tile, height: tile)))
         let offset = NSAffineTransform()
         offset.translateX(by: rect.minX, yBy: rect.minY)
         let checkerboard = squares.applyingFilter("CIAffineTile", parameters: [kCIInputTransformKey: offset]).cropped(to: rect)

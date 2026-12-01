@@ -37,13 +37,18 @@ final class CanvasRulerCornerNSView: NSView {
     override var isFlipped: Bool { true }
     override var isOpaque: Bool { true }
 
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        needsDisplay = true
+    }
+
     override func draw(_ dirtyRect: NSRect) {
-        NSColor(white: 0.2, alpha: 1).setFill()
+        PixegenAppearance.nsGray(dark: 0.2, light: 0.90).setFill()
         bounds.fill()
         let line = NSBezierPath()
         line.move(to: CGPoint(x: 5, y: bounds.height - 4))
         line.line(to: CGPoint(x: bounds.width - 4, y: 5))
-        NSColor(white: 1, alpha: session.rulerZero == .zero ? 0.28 : 0.6).setStroke()
+        PixegenAppearance.nsGray(dark: 1, light: 0).withAlphaComponent(session.rulerZero == .zero ? 0.28 : 0.6).setStroke()
         line.lineWidth = 1
         line.stroke()
     }
@@ -135,8 +140,13 @@ final class CanvasRulerNSView: NSView {
     override var isFlipped: Bool { true }
     override var isOpaque: Bool { true }
 
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        needsDisplay = true
+    }
+
     override func draw(_ dirtyRect: NSRect) {
-        NSColor(white: 0.2, alpha: 1).setFill()
+        PixegenAppearance.nsGray(dark: 0.2, light: 0.90).setFill()
         bounds.fill()
         guard let document = session.document else { return }
         let size = document.size
@@ -144,8 +154,8 @@ final class CanvasRulerNSView: NSView {
         let step = Self.majorStep(pointsPerPixel: scale)
         let minor = step / 10
         let hairline = 1 / max(window?.backingScaleFactor ?? 1, 1)
-        let tick = NSColor(white: 0.62, alpha: 1)
-        let labels = NSColor(white: 0.78, alpha: 1)
+        let tick = PixegenAppearance.nsGray(dark: 0.62, light: 0.35)
+        let labels = PixegenAppearance.nsGray(dark: 0.78, light: 0.25)
         let attributes: [NSAttributedString.Key: Any] = [
             .font: NSFont.monospacedDigitSystemFont(ofSize: 8, weight: .regular),
             .foregroundColor: labels
@@ -196,7 +206,7 @@ final class CanvasRulerNSView: NSView {
                 }
             }
         }
-        NSColor(white: 0.08, alpha: 1).setFill()
+        PixegenAppearance.nsGray(dark: 0.08, light: 0.78).setFill()
         if axis == .horizontal {
             NSRect(x: 0, y: bounds.height - hairline, width: bounds.width, height: hairline).fill()
         } else {
