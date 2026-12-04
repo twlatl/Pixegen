@@ -45,7 +45,7 @@ extension EditorSession {
             swatchGroups: manifest.swatchGroups, slices: manifest.slices ?? [])
         activeLayerID = manifest.activeLayerID
         projectURL = url
-        photoshopSource = nil
+        importSource = nil
         renamingLayerID = nil
         history.reset()
         viewport.fit(documentSize: document!.size)
@@ -81,7 +81,7 @@ extension EditorSession {
         activeLayerID = nil
         renamingLayerID = nil
         projectURL = nil
-        photoshopSource = nil
+        importSource = nil
         history.reset()
     }
 

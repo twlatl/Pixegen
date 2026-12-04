@@ -58,6 +58,20 @@
 		</dict>
 		<dict>
 			<key>CFBundleTypeName</key>
+			<string>Icon Composer Icon</string>
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+			<key>LSHandlerRank</key>
+			<string>Alternate</string>
+			<key>LSItemContentTypes</key>
+			<array>
+				<string>com.apple.iconcomposer.icon</string>
+			</array>
+			<key>LSTypeIsPackage</key>
+			<true/>
+		</dict>
+		<dict>
+			<key>CFBundleTypeName</key>
 			<string>Folders</string>
 			<key>CFBundleTypeRole</key>
 			<string>Viewer</string>
@@ -158,6 +172,23 @@
 				<key>public.filename-extension</key>
 				<array>
 					<string>psb</string>
+				</array>
+			</dict>
+		</dict>
+		<dict>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>com.apple.package</string>
+			</array>
+			<key>UTTypeDescription</key>
+			<string>Icon Composer Icon</string>
+			<key>UTTypeIdentifier</key>
+			<string>com.apple.iconcomposer.icon</string>
+			<key>UTTypeTagSpecification</key>
+			<dict>
+				<key>public.filename-extension</key>
+				<array>
+					<string>icon</string>
 				</array>
 			</dict>
 		</dict>

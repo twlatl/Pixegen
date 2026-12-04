@@ -11,6 +11,7 @@ struct EditorCanvas: NSViewRepresentable {
         _ = session.layoutGrid
         _ = session.gridAppearance
         _ = session.showsGuides
+        _ = session.showsIconGuides
         _ = session.guideDrag
         _ = session.rulerOriginDrag
         _ = session.rulerZero // the layout grid is laid out from it

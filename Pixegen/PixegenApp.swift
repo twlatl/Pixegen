@@ -164,6 +164,11 @@ struct PixegenApp: App {
                                     .configuredKeyboardShortcut("'").disabled(session.document == nil)
                                 Toggle("Guides", isOn: Binding(get: { session.showsGuides }, set: { session.showsGuides = $0 }))
                                     .configuredKeyboardShortcut(";").disabled(session.document == nil)
+                                Toggle("Icon Guides", isOn: Binding(get: { session.showsIconGuides }, set: { shown in
+                                    Task { await applicationDelegate.projects.showIconGuides(shown) }
+                                }))
+                                    .assignableShortcut("Show Icon Guides")
+                                    .disabled(session.document == nil)
                             }
                             Button("Grid Settings…") { Task { await applicationDelegate.projects.gridSettings() } }
                                 .disabled(session.document == nil)

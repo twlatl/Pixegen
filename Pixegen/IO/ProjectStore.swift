@@ -10,8 +10,8 @@ extension UTType {
     static let compositorProject = UTType(importedAs: "com.compositor.project", conformingTo: .package)
     /// What the Open panels offer.
     static let openableProjects: [UTType] = [.pixegenProject, .compositorProject]
-    /// What File › Open offers: projects, and Photoshop files, which open in a tab of their own.
-    static let openableDocuments: [UTType] = openableProjects + [.photoshopImage, .photoshopLargeImage]
+    /// What File › Open offers: projects, and Photoshop files and Icon Composer icons, which open in a tab of their own.
+    static let openableDocuments: [UTType] = openableProjects + [.photoshopImage, .photoshopLargeImage, .iconComposerIcon]
     nonisolated static let photoshopImage = UTType(importedAs: "com.adobe.photoshop-image")
     nonisolated static let photoshopLargeImage = UTType(importedAs: "com.adobe.photoshop-large-image")
     static let importableImages: [UTType] = [.jpeg, .png, .gif, .heic, .heif, .tiff, .webP, .openEXR, .radianceHDR, .photoshopImage,
