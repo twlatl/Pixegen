@@ -217,6 +217,21 @@ final class ProjectController {
         } catch { await showError("Couldn’t trim image", error: error) }
     }
 
+    /// View › Show › Icon Guides. Only a square canvas has them, at any size; on any other, it says so instead.
+    func showIconGuides(_ shown: Bool) async {
+        guard shown else { session.showsIconGuides = false; return }
+        guard let document = session.document else { return }
+        guard IconGuides.fits(document.size) else {
+            let alert = NSAlert()
+            alert.messageText = "Icon guides require a square document."
+            alert.informativeText = "This document is \(document.width) × \(document.height) pixels. Change its size with Image › Canvas Size."
+            alert.addButton(withTitle: "OK")
+            _ = await show(alert)
+            return
+        }
+        session.showsIconGuides = true
+    }
+
     /// View > Grid Settings…: changes only how the grid is drawn and snapped to, so nothing is saved or undone. The
     /// grid shows while the sheet is open, changing as it's edited, and goes back to how it was on Cancel.
     func gridSettings() async {
@@ -262,11 +277,15 @@ final class ProjectController {
             panel.isExtensionHidden = false
             panel.title = asNew ? "Save As" : "Save"
             // A document opened from a Photoshop file is offered back as one, beside it; replacing it still asks.
-            let current = session.projectURL ?? session.photoshopSource
-            if let folder = session.photoshopSource?.deletingLastPathComponent(), session.projectURL == nil {
+            let current = session.projectURL ?? session.importSource
+            if let folder = session.importSource?.deletingLastPathComponent(), session.projectURL == nil {
                 panel.directoryURL = folder
             }
-            let picker = SaveFormatPicker(panel: panel, format: current.map(SaveFormat.init(for:)) ?? .pixegen,
+            // Icon Composer only from Save As: it's a copy, so a Save on closing can't leave the work in it.
+            // An icon is offered back as a project: Pixegen's .icon leaves out its glass, shadows and the rest.
+            let format = current.map(SaveFormat.init(for:)).flatMap { $0 == .iconComposer ? nil : $0 } ?? .pixegen
+            let picker = SaveFormatPicker(panel: panel, format: format,
+                                          formats: asNew ? SaveFormat.allCases : [.pixegen, .photoshop],
                                           name: current?.deletingPathExtension().lastPathComponent ?? "Untitled")
             let response: NSApplication.ModalResponse
             if let window { response = await panel.beginSheetModal(for: window) }
@@ -288,8 +307,10 @@ final class ProjectController {
             externalChanges.saving = true
             defer { externalChanges.saving = false }
             do {
-                if SaveFormat(for: destination) == .photoshop {
-                    return try await writePhotoshop(snapshot, to: destination, revision: revision)
+                switch SaveFormat(for: destination) {
+                case .photoshop: return try await writePhotoshop(snapshot, to: destination, revision: revision)
+                case .iconComposer: return try await writeIconComposer(snapshot, to: destination)
+                case .pixegen: break
                 }
                 let quickLook = await ImageExporter.shared.quickLookImages(snapshot)
                 try await ProjectStore.shared.save(snapshot, to: destination, quickLook: quickLook)
@@ -320,7 +341,7 @@ final class ProjectController {
         let isNewFile = session.projectURL?.resolvingSymlinksInPath() != destination.resolvingSymlinksInPath()
         stopWatchingProject()
         session.projectURL = destination
-        session.photoshopSource = nil
+        session.importSource = nil
         session.history.markSaved(revision)
         saveGeneration += 1
         RecentProjects.shared.note(destination)
@@ -333,6 +354,13 @@ final class ProjectController {
             alert.addButton(withTitle: "OK")
             _ = await show(alert)
         }
+        return true
+    }
+
+    /// Saves a copy as an Icon Composer bundle. Pixegen can't open one again, so the document stays with the file it
+    /// had, saved or unsaved as it was.
+    private func writeIconComposer(_ snapshot: ProjectSnapshot, to destination: URL) async throws -> Bool {
+        try await ImageExporter.shared.exportIconComposer(snapshot, to: destination)
         return true
     }
 
@@ -362,7 +390,7 @@ final class ProjectController {
             await showError("Couldn’t open the project", error: CocoaError(.fileNoSuchFile, userInfo: [NSFilePathErrorKey: source.path]))
             return false
         }
-        if PSDReader.matches(source) {
+        if PSDReader.matches(source) || IconComposerReader.matches(source) {
             guard await confirmReplacement() else { return false }
             session.clearProject()
             stopWatchingProject()
@@ -500,13 +528,36 @@ final class ProjectController {
 }
 
 /// What Save writes: a Pixegen project, or a Photoshop file.
-enum SaveFormat: Int {
-    case pixegen, photoshop
+enum SaveFormat: CaseIterable {
+    case pixegen, photoshop, iconComposer
     init(for url: URL) {
-        self = ["psd", "psb"].contains(url.pathExtension.lowercased()) ? .photoshop : .pixegen
+        switch url.pathExtension.lowercased() {
+        case "psd", "psb": self = .photoshop
+        case "icon": self = .iconComposer
+        default: self = .pixegen
+        }
     }
-    var type: UTType { self == .photoshop ? .photoshopImage : .pixegenProject }
-    var pathExtension: String { self == .photoshop ? "psd" : "pbox" }
+    var type: UTType {
+        switch self {
+        case .pixegen: .pixegenProject
+        case .photoshop: .photoshopImage
+        case .iconComposer: .iconComposerIcon
+        }
+    }
+    var pathExtension: String {
+        switch self {
+        case .pixegen: "pbox"
+        case .photoshop: "psd"
+        case .iconComposer: "icon"
+        }
+    }
+    var title: String {
+        switch self {
+        case .pixegen: "Pixegen Project"
+        case .photoshop: "Photoshop (PSD)"
+        case .iconComposer: "Icon Composer (.icon)"
+        }
+    }
 }
 
 /// The Save panel's Format menu. Choosing one changes the extension on the name, as TextEdit's does.
@@ -514,12 +565,14 @@ enum SaveFormat: Int {
 final class SaveFormatPicker: NSObject {
     private weak var panel: NSSavePanel?
     private let menu = NSPopUpButton()
+    private let formats: [SaveFormat]
 
-    init(panel: NSSavePanel, format: SaveFormat, name: String) {
+    init(panel: NSSavePanel, format: SaveFormat, formats: [SaveFormat], name: String) {
         self.panel = panel
+        self.formats = formats
         super.init()
-        menu.addItems(withTitles: ["Pixegen Project", "Photoshop (PSD)"])
-        menu.selectItem(at: format.rawValue)
+        menu.addItems(withTitles: formats.map(\.title))
+        menu.selectItem(at: formats.firstIndex(of: format) ?? 0)
         menu.target = self
         menu.action = #selector(changed)
         let label = NSTextField(labelWithString: "Format:")
@@ -530,7 +583,7 @@ final class SaveFormatPicker: NSObject {
         apply(format)
     }
 
-    @objc private func changed() { apply(SaveFormat(rawValue: menu.indexOfSelectedItem) ?? .pixegen) }
+    @objc private func changed() { apply(formats.indices.contains(menu.indexOfSelectedItem) ? formats[menu.indexOfSelectedItem] : .pixegen) }
 
     private func apply(_ format: SaveFormat) {
         guard let panel else { return }

@@ -269,9 +269,10 @@ final class EditorSession {
     var effectSelection: LayerEffectSelection?
     @ObservationIgnored var effectsPreviews = EffectsPreviewCache()
     var projectURL: URL?
-    /// The Photoshop file this document was opened from, when it started as one. It isn't `projectURL`: saving
-    /// goes through the Save panel, offering that file in Photoshop format, so it is only replaced when asked.
-    var photoshopSource: URL?
+    /// The Photoshop file or Icon Composer icon this document was opened from, when it started as one. It isn't
+    /// `projectURL`: saving goes through the Save panel, which offers a Photoshop file back in Photoshop format (an
+    /// icon as a Pixegen project, as saving it would lose what Icon Composer added), so it's only replaced when asked.
+    var importSource: URL?
     /// Blocks overlapping edits immediately. Not observed by the UI: controls only dim via
     /// `showsBusy`, after an operation has run long enough to be worth showing, so quick
     /// edits (invert, fills, stroke commits) never flash the interface.
@@ -488,6 +489,8 @@ final class EditorSession {
     var showsGamutWarning = false { didSet { if showsGamutWarning, proofProfile == nil { proofProfile = CMYK.chosen }; brushRevision += 1 } }
     /// The CMYK profile proofing and CMYK export use, as View › CMYK › Profile last set it.
     var proofProfile: CMYKProfile? { didSet { CMYK.chosen = proofProfile; brushRevision += 1 } }
+    /// View › Show › Icon Guides (`IconGuides`), for this document only; drawn only while its canvas is square.
+    var showsIconGuides = false
     /// Layout grid (View > Show > Grid). Off until turned on; independent of the 800% pixel grid.
     var showsGrid = ToolDefaults.bool("grid", false) { didSet { ToolDefaults.set(showsGrid, "grid") } }
     /// The layout grid's spacing and subdivisions (View > Grid Settings…). The person's, not the project's.
@@ -1054,7 +1057,7 @@ final class EditorSession {
                 if startsDocument, document != nil, let profile = psdProfile ?? CMYK.profile(ofImageAt: url) {
                     proofProfile = CMYK.adopt(profile)
                 }
-                if startsDocument, document != nil, PSDReader.matches(url) { photoshopSource = url }
+                if startsDocument, document != nil, PSDReader.matches(url) || IconComposerReader.matches(url) { importSource = url }
             }
             do {
                 guard url.isFileURL else { throw ImageImportError.unsupported }
@@ -1073,6 +1076,9 @@ final class EditorSession {
                     guard let developed = await RawImporter.Queue.shared.develop(url, settings: settings, limit: nil, sixteenBit: true)
                     else { throw ImageImportError.unreadable }
                     insertRawPhoto(try DeepLayer.asset(developed, name: url.deletingPathExtension().lastPathComponent), centeredAt: point)
+                } else if IconComposerReader.matches(url) {
+                    let icon = try await ImageImporter.shared.loadIconComposer(url, remainingPixels: DocumentLimits.documentPixelBudget - usedPixels)
+                    try insertPhotoshop(icon.makeImport(), named: url.deletingPathExtension().lastPathComponent, actionName: "Import Icon")
                 } else if UTType(filenameExtension: url.pathExtension)?.conforms(to: .svg) == true {
                     let asset = try await ImageImporter.shared.decodeSVG(url, fitting: document?.size,
                                                                          remainingPixels: DocumentLimits.documentPixelBudget - usedPixels)
@@ -1256,8 +1262,10 @@ final class EditorSession {
     /// While Volumetric Light's depth model is downloading or loading, the first time it's used (`DepthModel`).
     var preparingDepth = false
 
-    func insertPhotoshop(_ imported: PSDImport, named: String, centeredAt point: CGPoint? = nil) throws {
-        beginEdit("Import Photoshop File")
+    /// Also an Icon Composer icon's layers (`IconComposerDocument`): a new document, or a folder in this one.
+    func insertPhotoshop(_ imported: PSDImport, named: String, centeredAt point: CGPoint? = nil,
+                         actionName: String = "Import Photoshop File") throws {
+        beginEdit(actionName)
         defer { endEdit() }
         var incoming = imported.layers
         let wrapping = document != nil

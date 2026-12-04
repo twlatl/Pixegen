@@ -114,6 +114,7 @@ struct ShortcutDefinition: Identifiable {
             // No key by default, so they aren't hit by mistake; Photoshop's are ⌘Y and ⇧⌘Y.
             .init(title: "CMYK Proof Colors", group: "Menus", original: .unassigned),
             .init(title: "CMYK Gamut Warning", group: "Menus", original: .unassigned),
+            .init(title: "Show Icon Guides", group: "Menus", original: .unassigned),
             // Layer › Combine Shapes: no keys, as in Photoshop, but each can be given one.
             .init(title: "Combine Shapes", group: "Menus", original: .unassigned),
             .init(title: "Subtract Front Shape", group: "Menus", original: .unassigned),

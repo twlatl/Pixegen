@@ -210,6 +210,7 @@ final class TransformOverlay: NSView {
 
     override func draw(_ dirtyRect: NSRect) {
         drawLayoutGrid()
+        drawIconGuides()
         drawGuides()
         if session.exportPanelOpen { drawSlices() }
         if let line = progressiveLine { drawProgressiveLine(line) }
@@ -293,6 +294,21 @@ final class TransformOverlay: NSView {
             majors.addLine(to: CGPoint(x: size.width, y: y))
         }
         context.addPath(majors)
+        context.strokePath()
+        context.restoreGState()
+    }
+
+    /// Icon Composer's guides (`IconGuides`), in its gray, over a square canvas.
+    private func drawIconGuides() {
+        guard session.showsIconGuides, let document = session.document, IconGuides.fits(document.size),
+              let transform = documentToView, let context = NSGraphicsContext.current?.cgContext else { return }
+        let scale = max(session.viewport.pointsPerPixel, 0.0001)
+        context.saveGState()
+        context.concatenate(transform)
+        context.setLineWidth(1 / max(session.viewport.backingScale, 1) / scale)
+        context.setStrokeColor(NSColor(white: 0.5, alpha: 0.9).cgColor)
+        context.addPath(IconGuides.lines(side: document.size.width))
+        context.addPath(IconGuides.shape(side: document.size.width))
         context.strokePath()
         context.restoreGState()
     }

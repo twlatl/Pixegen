@@ -9,7 +9,7 @@ final class ProjectTab: Identifiable {
     let controller: ProjectController
     let defaultName: String
     var title: String {
-        (session.projectURL ?? session.photoshopSource)?.deletingPathExtension().lastPathComponent ?? defaultName
+        (session.projectURL ?? session.importSource)?.deletingPathExtension().lastPathComponent ?? defaultName
     }
     /// What its tab shows after the name: the zoom, as "@ 50%". Nil before there's a canvas.
     var zoomLabel: String? {
@@ -146,12 +146,13 @@ final class ProjectWorkspace {
     }
     private func loadProject(_ url: URL) async -> Bool {
         if let existing = tabs.first(where: { tab in
-            [tab.session.projectURL, tab.session.photoshopSource].contains { $0?.resolvingSymlinksInPath() == url.resolvingSymlinksInPath() }
+            [tab.session.projectURL, tab.session.importSource].contains { $0?.resolvingSymlinksInPath() == url.resolvingSymlinksInPath() }
         }) {
             select(existing.id); return true
         }
         // A Photoshop file is imported into a tab of its own, through the conversion sheet; it is never a package.
-        if PSDReader.matches(url) {
+        // An Icon Composer icon is too: a package, but not a project.
+        if PSDReader.matches(url) || IconComposerReader.matches(url) {
             let tab = addTab()
             selectedID = tab.id
             await tab.session.importImages([url])
