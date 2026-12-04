@@ -1302,7 +1302,7 @@ final class EditorSession {
     }
 
     /// `emptyLayer` starts the canvas with a selected blank "Layer 1", as File > New does.
-    /// `background`: white or black fills the first layer, named Background as in Photoshop; nil leaves it transparent.
+    /// `background`: a color fills the first layer, named Background as in Photoshop; nil leaves it transparent.
     func createDocument(width: Int, height: Int, emptyLayer: Bool = false, resolution: Double = 72, background: CGColor? = nil) {
         guard !isProjectBusy, !isImporting, (1...DocumentLimits.maxSide).contains(width), (1...DocumentLimits.maxSide).contains(height) else { return }
         commitTransform()
