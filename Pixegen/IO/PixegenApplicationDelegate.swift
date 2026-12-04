@@ -7,6 +7,14 @@ final class PixegenApplicationDelegate: NSObject, NSApplicationDelegate {
     var projects: ProjectController { workspace.current.controller }
     /// The projects' windows, each with its tabs.
     private(set) lazy var windows = ProjectWindows(applicationDelegate: self)
+    /// Whether the app is hosting its tests: XCTest's configuration is in the environment from launch.
+    static var runsTests: Bool {
+        let environment = ProcessInfo.processInfo.environment
+        return environment["XCTestConfigurationFilePath"] != nil || environment["XCTestBundlePath"] != nil
+            || NSClassFromString("XCTestCase") != nil
+    }
+    /// MCP requests, opened into the app as files by pixegen-mcp.
+    private lazy var automation = EditorAutomation()
     /// Checks the update feed and installs new versions (Sparkle), offering each one with what's new listed in it.
     /// Started only after launch: its first-run prompt, shown during launch, kept the editor window from ever opening.
     private let updateDriver = UpdateDriver()
@@ -18,10 +26,22 @@ final class PixegenApplicationDelegate: NSObject, NSApplicationDelegate {
     }()
 
     // Finder Open With and Dock drops, including files delivered during launch.
+    // An MCP request is a folder in the private mailbox; a file it names is kept for it rather than opened as a project.
     func application(_ application: NSApplication, open urls: [URL]) {
-        showEditor()
-        application.activate()
-        Task { await workspace.receive(urls) }
+        let requests = urls.filter(EditorAutomation.isRequest)
+        automation.expect(requests.count)
+        let workspace = workspace
+        let others = urls.filter { url in
+            !EditorAutomation.isRequest(url) && !automation.claim(url) { files in Task { await workspace.receive(files) } }
+        }
+        guard !requests.isEmpty || !others.isEmpty else { return }
+        if projects.window?.isVisible != true { showEditor() }
+        if requests.isEmpty {
+            application.activate()
+            Task { await workspace.receive(others) }
+        } else {
+            Task { await automation.receive(requests, attachments: others, workspace: workspace) }
+        }
     }
 
     /// The front project's window, made again if it was closed.
@@ -33,8 +53,8 @@ final class PixegenApplicationDelegate: NSObject, NSApplicationDelegate {
         workspace.presenter = windows
         // AppKit's own switches for two of the Edit menu's text extras (see `removeSystemExtras`).
         UserDefaults.standard.register(defaults: ["NSDisabledDictationMenuItem": true, "NSDisabledCharacterPaletteMenuItem": true])
-        // Always dark, alerts and open/save panels included, whatever the Mac is set to.
-        NSApp.appearance = NSAppearance(named: .darkAqua)
+        // Settings › Appearance. Dark unless the person has chosen System or Light.
+        PixegenAppearance.saved.apply()
         // Slider knobs snap to a click on the track instead of gliding there.
         SliderSnap.install()
     }
@@ -84,6 +104,8 @@ final class PixegenApplicationDelegate: NSObject, NSApplicationDelegate {
             MainActor.assumeIsolated { Self.removeIfSystemExtra(at: index, in: menu) }
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in
+            // Not while tests host the app: an update out since this build would come up as a modal alert and stop them.
+            guard !Self.runsTests else { return }
             do { try self?.updater.start() } catch { NSLog("Sparkle didn't start: \(error)") }
             #if DEBUG
             // Trying an update against a local feed: check straight away.

@@ -9,6 +9,7 @@
 /* Begin PBXBuildFile section */
 		5A9C0D1E2F3A4B5C6D7E8F01 /* Sparkle in Frameworks */ = {isa = PBXBuildFile; productRef = 5A9C0D1E2F3A4B5C6D7E8F03 /* Sparkle */; };
 		6B1D2E3F4A5B6C7D8E9F0A01 /* libwebp in Frameworks */ = {isa = PBXBuildFile; productRef = 6B1D2E3F4A5B6C7D8E9F0A03 /* libwebp */; };
+		A1B2C3D4E5F60718293A4B0C /* pixegen-mcp in Embed MCP Helper */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A4B01 /* pixegen-mcp */; settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -26,12 +27,34 @@
 			remoteGlobalIDString = 8F311F98304F03BB0017D14F;
 			remoteInfo = Pixegen;
 		};
+		A1B2C3D4E5F60718293A4B0A /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 8F311F91304F03BB0017D14F /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A1B2C3D4E5F60718293A4B05;
+			remoteInfo = "pixegen-mcp";
+		};
 /* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		A1B2C3D4E5F60718293A4B0B /* Embed MCP Helper */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 6;
+			files = (
+				A1B2C3D4E5F60718293A4B0C /* pixegen-mcp in Embed MCP Helper */,
+			);
+			name = "Embed MCP Helper";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		8F311F99304F03BB0017D14F /* Pixegen.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Pixegen.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		8F311FA6304F03BC0017D14F /* PixegenTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = PixegenTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		8F311FB0304F03BC0017D14F /* PixegenUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = PixegenUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		A1B2C3D4E5F60718293A4B01 /* pixegen-mcp */ = {isa = PBXFileReference; explicitFileType = "compiled.mach-o.executable"; includeInIndex = 0; path = "pixegen-mcp"; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -48,6 +71,11 @@
 		8F311FB3304F03BC0017D14F /* PixegenUITests */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = PixegenUITests;
+			sourceTree = "<group>";
+		};
+		A1B2C3D4E5F60718293A4B02 /* PixegenMCP */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = PixegenMCP;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -76,6 +104,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A1B2C3D4E5F60718293A4B04 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -85,6 +120,7 @@
 				8F311F9B304F03BB0017D14F /* Pixegen */,
 				8F311FA9304F03BC0017D14F /* PixegenTests */,
 				8F311FB3304F03BC0017D14F /* PixegenUITests */,
+				A1B2C3D4E5F60718293A4B02 /* PixegenMCP */,
 				8F311F9A304F03BB0017D14F /* Products */,
 			);
 			sourceTree = "<group>";
@@ -95,6 +131,7 @@
 				8F311F99304F03BB0017D14F /* Pixegen.app */,
 				8F311FA6304F03BC0017D14F /* PixegenTests.xctest */,
 				8F311FB0304F03BC0017D14F /* PixegenUITests.xctest */,
+				A1B2C3D4E5F60718293A4B01 /* pixegen-mcp */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -109,10 +146,12 @@
 				8F311F95304F03BB0017D14F /* Sources */,
 				8F311F96304F03BB0017D14F /* Frameworks */,
 				8F311F97304F03BB0017D14F /* Resources */,
+				A1B2C3D4E5F60718293A4B0B /* Embed MCP Helper */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				A1B2C3D4E5F60718293A4B09 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				8F311F9B304F03BB0017D14F /* Pixegen */,
@@ -172,6 +211,27 @@
 			productReference = 8F311FB0304F03BC0017D14F /* PixegenUITests.xctest */;
 			productType = "com.apple.product-type.bundle.ui-testing";
 		};
+		A1B2C3D4E5F60718293A4B05 /* pixegen-mcp */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A1B2C3D4E5F60718293A4B06 /* Build configuration list for PBXNativeTarget "pixegen-mcp" */;
+			buildPhases = (
+				A1B2C3D4E5F60718293A4B03 /* Sources */,
+				A1B2C3D4E5F60718293A4B04 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				A1B2C3D4E5F60718293A4B02 /* PixegenMCP */,
+			);
+			name = "pixegen-mcp";
+			packageProductDependencies = (
+			);
+			productName = "pixegen-mcp";
+			productReference = A1B2C3D4E5F60718293A4B01 /* pixegen-mcp */;
+			productType = "com.apple.product-type.tool";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -192,6 +252,9 @@
 					8F311FAF304F03BC0017D14F = {
 						CreatedOnToolsVersion = 26.6;
 						TestTargetID = 8F311F98304F03BB0017D14F;
+					};
+					A1B2C3D4E5F60718293A4B05 = {
+						CreatedOnToolsVersion = 26.6;
 					};
 				};
 			};
@@ -216,6 +279,7 @@
 				8F311F98304F03BB0017D14F /* Pixegen */,
 				8F311FA5304F03BC0017D14F /* PixegenTests */,
 				8F311FAF304F03BC0017D14F /* PixegenUITests */,
+				A1B2C3D4E5F60718293A4B05 /* pixegen-mcp */,
 			);
 		};
 /* End PBXProject section */
@@ -266,6 +330,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A1B2C3D4E5F60718293A4B03 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -278,6 +349,11 @@
 			isa = PBXTargetDependency;
 			target = 8F311F98304F03BB0017D14F /* Pixegen */;
 			targetProxy = 8F311FB1304F03BC0017D14F /* PBXContainerItemProxy */;
+		};
+		A1B2C3D4E5F60718293A4B09 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = A1B2C3D4E5F60718293A4B05 /* pixegen-mcp */;
+			targetProxy = A1B2C3D4E5F60718293A4B0A /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -571,6 +647,33 @@
 			};
 			name = Release;
 		};
+		A1B2C3D4E5F60718293A4B07 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_APP_SANDBOX = NO;
+				ENABLE_HARDENED_RUNTIME = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		A1B2C3D4E5F60718293A4B08 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_APP_SANDBOX = NO;
+				ENABLE_HARDENED_RUNTIME = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -606,6 +709,15 @@
 			buildConfigurations = (
 				8F311FC1304F03BC0017D14F /* Debug */,
 				8F311FC2304F03BC0017D14F /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A1B2C3D4E5F60718293A4B06 /* Build configuration list for PBXNativeTarget "pixegen-mcp" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A1B2C3D4E5F60718293A4B07 /* Debug */,
+				A1B2C3D4E5F60718293A4B08 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

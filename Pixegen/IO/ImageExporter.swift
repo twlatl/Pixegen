@@ -121,6 +121,18 @@ actor ImageExporter {
         try pngData(render(snapshot))
     }
 
+    /// A flattened PNG of the canvas for an MCP preview, at most 960 pixels on its longer side.
+    func automationPreview(_ snapshot: ProjectSnapshot) throws -> Data {
+        let image = try render(snapshot).image
+        let scale = min(1, 960 / CGFloat(max(image.width, image.height)))
+        let width = max(1, Int(CGFloat(image.width) * scale))
+        let height = max(1, Int(CGFloat(image.height) * scale))
+        let context = try BrushRaster.context(width: width, height: height, mask: false)
+        BrushRaster.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height), mask: false, context: context)
+        guard let preview = context.makeImage() else { throw ExportError.render }
+        return try encode(preview, type: .png)
+    }
+
     /// The flattened canvas as a TIFF, compressed losslessly: transparency kept in RGB, or with `cmyk`, in that profile's
     /// inks over `matte`, the profile embedded, as print shops take it.
     func tiffData(_ raster: ExportRaster, cmyk: CMYKProfile? = nil, matte: CGColor = CGColor(gray: 1, alpha: 1)) throws -> (data: Data, preview: CGImage) {

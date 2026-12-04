@@ -147,7 +147,7 @@ struct FloatingToolRail: View {
             .fixedSize()
             .background {
                 RoundedRectangle(cornerRadius: FloatingToolRailLayout.cornerRadius, style: .continuous)
-                    .fill(Color(white: 0.14))
+                    .fill(PixegenAppearance.editorBackground)
                     .contentShape(Rectangle())
                     .gesture(drag)
                     .pointerStyle(isDragging ? .grabActive : .grabIdle)
@@ -155,7 +155,7 @@ struct FloatingToolRail: View {
             }
             .overlay {
                 RoundedRectangle(cornerRadius: FloatingToolRailLayout.cornerRadius, style: .continuous)
-                    .strokeBorder(.white.opacity(0.16), lineWidth: 1)
+                    .strokeBorder(Color.primary.opacity(0.16), lineWidth: 1)
                     .allowsHitTesting(false)
             }
             .clipShape(RoundedRectangle(cornerRadius: FloatingToolRailLayout.cornerRadius, style: .continuous))

@@ -222,6 +222,7 @@ final class ProjectWindow: NSWindow {
 private struct ProjectWindowRoot: View {
     let window: ProjectWindow
     let applicationDelegate: PixegenApplicationDelegate
+    @AppStorage(PixegenAppearance.defaultsKey) private var appearance = PixegenAppearance.dark
     var body: some View {
         let workspace = applicationDelegate.workspace
         TabViewHost(controller: window.tabView)
@@ -239,7 +240,7 @@ private struct ProjectWindowRoot: View {
                 }
             }
             .disabled(workspace.isManaging)
-            .preferredColorScheme(.dark)
+            .preferredColorScheme(appearance.colorScheme)
             .roundedControls()
     }
 }
