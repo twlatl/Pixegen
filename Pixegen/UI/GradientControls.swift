@@ -129,6 +129,8 @@ struct PaintBucketControls: View {
             Spacer(minLength: 0)
             if session.isMaskSelected { Text("Mask").foregroundStyle(.secondary) }
         }
+        .padding(.horizontal, 18).toolHeaderBar().releasesFocusOnCommit(session)
+        .disabled(session.showsBusy || session.document == nil)
     }
 }
 
