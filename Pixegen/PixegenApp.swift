@@ -7,6 +7,9 @@ struct PixegenApp: App {
     @NSApplicationDelegateAdaptor(PixegenApplicationDelegate.self) private var applicationDelegate
     @AppStorage("navigator.visible") private var showsNavigator = false
     @AppStorage("colorPalette.visible") private var showsColorPalette = true
+    @AppStorage("alignPanel.visible") private var showsAlignPanel = true
+    @AppStorage("layersPanel.visible") private var showsLayersPanel = true
+    @AppStorage("palettes.layout") private var paletteLayout = PaletteLayout()
     private var session: EditorSession { applicationDelegate.session }
     var body: some Scene {
         // Projects open in windows of their own, grouped as native tabs, made by the app delegate (see ProjectWindows):
@@ -129,12 +132,21 @@ struct PixegenApp: App {
                         }
                             .configuredKeyboardShortcut("-").disabled(session.document == nil)
                         Toggle("Navigator (300% and above)", isOn: $showsNavigator)
-                        Toggle("Color and Swatches", isOn: $showsColorPalette)
                         Toggle("Pixel Grid (800% and above)", isOn: Binding(get: { session.showsPixelGrid },
                                                                               set: { session.showsPixelGrid = $0 }))
                         Toggle("Show Transform Controls", isOn: Binding(get: { session.showsTransformControls },
                                                                           set: { session.showsTransformControls = $0 }))
                             .configuredKeyboardShortcut("h").disabled(session.tool != .move || session.document == nil)
+                        Divider()
+                        Toggle("Align", isOn: $showsAlignPanel)
+                        Toggle("Color and Swatches", isOn: $showsColorPalette)
+                        Toggle("Layers", isOn: $showsLayersPanel)
+                        Button("Reset Panel Positions") {
+                            paletteLayout = PaletteLayout()
+                            showsAlignPanel = true
+                            showsColorPalette = true
+                            showsLayersPanel = true
+                        }
                         Divider()
                         // Print: the canvas as the chosen CMYK profile will print it, tucked in a submenu as few need it. No
                         // shortcuts (Photoshop's ⌘Y sits by ⌘U and would be hit by mistake); Search Commands finds them.

@@ -2,10 +2,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 struct ContentView: View {
-    /// The Layers panel's width, remembered across launches.
-    @AppStorage("layersPanelWidth") private var layersPanelWidth = 252.0
     @AppStorage("navigator.visible") private var showsNavigator = false
-    @AppStorage("colorPalette.visible") private var showsColorPalette = true
     @AppStorage(PixegenAppearance.defaultsKey) private var appearance = PixegenAppearance.dark
     @Bindable var session: EditorSession
     var applicationDelegate: PixegenApplicationDelegate? = nil
@@ -170,31 +167,17 @@ struct ContentView: View {
                             .releasesFocusOnCommit(session)
                     }
                 }
-                if !session.canvasOnly, session.document != nil {
-                    PanelResizeEdge(width: $layersPanelWidth, range: LayersPanel.widths)
-                    // Clamped: a width saved when the panel could go narrower is brought into range.
-                    let panelWidth = min(LayersPanel.widths.upperBound, max(LayersPanel.widths.lowerBound, layersPanelWidth))
-                    VStack(spacing: 0) {
-                        if session.exportPanelOpen {
-                            ExportPanel(session: session, width: panelWidth) { Task { await projects?.exportSlices() } }
-                        } else {
-                            ArrangePanel(session: session, width: panelWidth)
-                            Divider()
-                            if showsColorPalette {
-                                ColorSwatchesPanel(session: session, width: panelWidth)
-                                Divider()
-                            }
-                            LayersPanel(session: session, width: panelWidth)
-                        }
-                    }
-                    // The divider between the panels would otherwise take all the width it's offered.
-                    .frame(width: panelWidth)
-                }
             }
             if !session.canvasOnly {
                 Divider()
                 // Keeps its own height however short the window gets; the tools scroll instead.
                 statusBar.fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        // The right-hand panels float over the editor the same way, each movable on its own and snapping to the others.
+        .overlay {
+            if !session.canvasOnly, session.document != nil {
+                FloatingPalettes(session: session, canvasFrame: canvasFrame) { Task { await projects?.exportSlices() } }
             }
         }
         // The tools float over the editor instead of taking a column: the canvas uses that width, and the rail
@@ -417,28 +400,6 @@ struct ContentView: View {
         .font(.system(size: 11).monospacedDigit()).foregroundStyle(.secondary)
         .padding(.horizontal, 18).frame(height: 30)
         .accessibilityElement(children: .contain)
-    }
-}
-
-/// A panel's divider that resizes the panel to its right: drag left to widen, right to narrow, within `range`.
-private struct PanelResizeEdge: View {
-    @Binding var width: Double
-    let range: ClosedRange<Double>
-    @State private var startWidth: Double?
-
-    var body: some View {
-        Divider().overlay {
-            Color.clear.frame(width: 8).contentShape(Rectangle())
-                .pointerStyle(.columnResize)
-                .gesture(DragGesture(minimumDistance: 1, coordinateSpace: .global)
-                    .onChanged { value in
-                        let start = startWidth ?? width
-                        startWidth = start
-                        width = min(range.upperBound, max(range.lowerBound, (start - value.translation.width).rounded()))
-                    }
-                    .onEnded { _ in startWidth = nil })
-                .help("Drag to resize the panel")
-        }
     }
 }
 
