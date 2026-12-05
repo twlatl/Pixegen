@@ -205,21 +205,26 @@ extension EditorSession {
         case .dither: previewDitherColor()
         case .dialog: previewDialogColor()
         case .shapeFill:
-            // The tool's next shape follows too: the picker stays open while it's drawn.
-            switch colorPicker.paint {
-            case .color(let color): if !isMaskSelected { foregroundColor = color }; shapeFillGradient = nil
-            case .gradient(let gradient): shapeFillGradient = gradient
+            guard shapeBarLayer != nil else {
+                // No shape selected: the tool's next shape follows, as the picker stays open while it's drawn.
+                shapeFilled = true
+                switch colorPicker.paint {
+                case .color(let color): if !isMaskSelected { foregroundColor = color }; shapeFillGradient = nil
+                case .gradient(let gradient): shapeFillGradient = gradient
+                }
+                return
             }
-            shapeFilled = true
-            guard shapeBarLayer != nil else { return }
             applyShapeFill(colorPicker.paint)
             colorPicker.restyled = true
         case .shapeStroke:
-            switch colorPicker.paint {
-            case .color(let color): shapeStrokeColor = color; shapeStrokeGradient = nil
-            case .gradient(let gradient): shapeStrokeGradient = gradient
+            if shapeBarLayer == nil {
+                shapeStrokeEnabled = true
+                switch colorPicker.paint {
+                case .color(let color): shapeStrokeColor = color; shapeStrokeGradient = nil
+                case .gradient(let gradient): shapeStrokeGradient = gradient
+                }
+                return
             }
-            shapeStrokeEnabled = true
             guard let style = shapeBarLayer?.liveShape?.style, style.kind != .line else { return }
             applyShapeStroke(colorPicker.paint)
             colorPicker.restyled = true
@@ -285,7 +290,7 @@ extension EditorSession {
     func cancelColorPicker() -> Bool {
         guard colorPicker != nil else { return false }
         if eyedropper?.intoPicker == true { finishEyedropper(commit: false) }
-        closeColorPicker(commit: false)
+        closeColorPicker(commit: true)
         return true
     }
 
