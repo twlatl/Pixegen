@@ -132,7 +132,6 @@ struct PixegenApp: App {
                         }
                             .configuredKeyboardShortcut("-").disabled(session.document == nil)
                         Toggle("Navigator (300% and above)", isOn: $showsNavigator)
-                        Button("Reset Panel Positions") { paletteLayout = PaletteLayout() }
                         Toggle("Pixel Grid (800% and above)", isOn: Binding(get: { session.showsPixelGrid },
                                                                               set: { session.showsPixelGrid = $0 }))
                         Toggle("Show Transform Controls", isOn: Binding(get: { session.showsTransformControls },
@@ -142,6 +141,7 @@ struct PixegenApp: App {
                         Toggle("Align", isOn: $showsAlignPanel)
                         Toggle("Color and Swatches", isOn: $showsColorPalette)
                         Toggle("Layers", isOn: $showsLayersPanel)
+                        Button("Reset Panel Positions") { paletteLayout = PaletteLayout() }
                         Divider()
                         // Print: the canvas as the chosen CMYK profile will print it, tucked in a submenu as few need it. No
                         // shortcuts (Photoshop's ⌘Y sits by ⌘U and would be hit by mistake); Search Commands finds them.
