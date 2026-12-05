@@ -258,7 +258,8 @@ extension EditorSession {
         let value = CGFloat(percent) / 100
         switch tool {
         case .brush, .spotHealing, .cloneStamp, .blur: brushSettings.opacity = value
-        case .gradient: gradientSettings.opacity = value
+        case .gradient:
+            if gradientToolMode == .paintBucket { bucketSettings.opacity = value } else { gradientSettings.opacity = value }
         default: setSelectedLayersOpacity(Double(value))
         }
     }

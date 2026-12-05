@@ -213,7 +213,8 @@ struct ToolRailStack: View {
 
     // The rail's button in pieces: as one expression the type checker times out (Xcode 26.6).
     @ViewBuilder private func toolIcon(_ tool: NavigationTool) -> some View {
-        if tool == .gradient { GradientToolIcon().frame(width: 18, height: 18) }
+        if tool == .gradient, session.gradientToolMode == .paintBucket { Image("PaintBucketIcon").resizable().scaledToFit().frame(width: 18, height: 18) }
+        else if tool == .gradient { GradientToolIcon().frame(width: 18, height: 18) }
         else if tool == .cloneStamp { CloneStampToolIcon().frame(width: 18, height: 18) }
         else if tool == .slice { SliceToolIcon().frame(width: 18, height: 18) }
         else if tool == .lasso, session.lassoKind == .polygonal { PolygonalLassoToolIcon().frame(width: 18, height: 18) }
@@ -228,7 +229,7 @@ struct ToolRailStack: View {
 
     private func toolButton(_ tool: NavigationTool) -> some View {
         let selected = session.tool == tool
-        let flyout = tool == .shape || tool == .pathSelection || tool == .pen
+        let flyout = tool == .shape || tool == .pathSelection || tool == .pen || tool == .gradient
         return Button { session.selectTool(tool) } label: {
             toolIcon(tool)
                 .frame(width: ToolRailLayout.buttonSize, height: ToolRailLayout.buttonSize)
@@ -254,6 +255,9 @@ struct ToolRailStack: View {
                 .accessibilityHidden(true)
         } else if tool == .pen {
             PressAndHold(click: { session.selectTool(.pen) }, hold: { PenToolMenu.show(for: session) })
+                .accessibilityHidden(true)
+        } else if tool == .gradient {
+            PressAndHold(click: { session.selectTool(.gradient) }, hold: { GradientToolMenu.show(for: session) })
                 .accessibilityHidden(true)
         }
     }

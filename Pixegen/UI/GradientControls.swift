@@ -84,3 +84,85 @@ struct GradientToolIcon: View {
         .accessibilityHidden(true)
     }
 }
+
+/// The options bar for the Paint Bucket.
+struct PaintBucketControls: View {
+    @Bindable var session: EditorSession
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Text("Paint Bucket").font(ToolHeaderStyle.titleFont)
+            ScrollView(.horizontal) {
+                HStack(spacing: 12) {
+                    HStack(spacing: 6) {
+                        Text("Tolerance").scrubbable(sensitivity: 1, value: $session.bucketSettings.tolerance, range: 0...255)
+                        TextField("Tolerance", value: Binding(get: { session.bucketSettings.tolerance },
+                                                              set: { session.bucketSettings.tolerance = min(255, max(0, $0)) }),
+                                  format: .number)
+                            .frame(width: 44).textFieldStyle(.roundedBorder)
+                            .multilineTextAlignment(.trailing)
+                            .arrowSteps(value: { Double(session.bucketSettings.tolerance) },
+                                        change: { session.bucketSettings.tolerance = Int(min(255, max(0, $0.rounded()))) })
+                    }
+                    .help("How far each color channel (0–255) can differ from the clicked color and still be filled")
+                    Picker("Sample", selection: $session.bucketSettings.sampleAllLayers) {
+                        Text("This Layer").tag(false)
+                        Text("All Layers").tag(true)
+                    }
+                    .pickerStyle(.segmented).labelsHidden().fixedSize()
+                    .help("Read colors from the active layer only, or from every visible layer as shown")
+                    Toggle("Contiguous", isOn: $session.bucketSettings.contiguous)
+                        .help("Fill only similar pixels connected to the one you click; off fills them everywhere")
+                    Text("Opacity").scrubbable(sensitivity: 0.01, value: $session.bucketSettings.opacity, range: 0.01...1)
+                    Slider(value: $session.bucketSettings.opacity, in: 0.01...1).frame(width: 100)
+                    TextField("Opacity", value: Binding<Double>(get: { Double(session.bucketSettings.opacity * 100) },
+                                                                set: { session.bucketSettings.opacity = $0.isFinite ? CGFloat(min(100, max(1, $0)) / 100) : 1 }),
+                              format: .number.precision(.fractionLength(0)))
+                    .frame(width: 42).textFieldStyle(.roundedBorder)
+                    .arrowSteps(value: { Double(session.bucketSettings.opacity * 100) },
+                                change: { session.bucketSettings.opacity = CGFloat(min(100, max(1, $0)) / 100) })
+                    .help("Press 1–9 for 10–90%, 0 for 100%")
+                    .unitSuffix("%")
+                }
+            }
+            .scrollIndicators(.never)
+            Spacer(minLength: 0)
+            if session.isMaskSelected { Text("Mask").foregroundStyle(.secondary) }
+        }
+        .padding(.horizontal, 18).toolHeaderBar().releasesFocusOnCommit(session)
+        .disabled(session.showsBusy || session.document == nil)
+    }
+}
+
+/// The Gradient tool's flyout: the Gradient and the Paint Bucket, the current one checked.
+@MainActor
+enum GradientToolMenu {
+    static func show(for session: EditorSession) {
+        guard let window = NSApp.keyWindow, let view = window.contentView else { return }
+        let menu = NSMenu()
+        for mode in GradientToolMode.allCases {
+            let item = ActionMenuItem(title: mode.rawValue) {
+                session.resolveGradient()
+                session.gradientToolMode = mode
+                session.selectTool(.gradient)
+            }
+            item.setIcon(mode == .gradient ? .toolMenuIcon(GradientToolIcon()) : NSImage(named: "PaintBucketIcon")?.sized(14))
+            item.state = session.tool == .gradient && mode == session.gradientToolMode ? .on : .off
+            // Shown, not bound: G picks the tool, Shift-G the other one.
+            item.keyEquivalent = "g"
+            item.keyEquivalentModifierMask = []
+            menu.addItem(item)
+        }
+        let location = view.convert(window.mouseLocationOutsideOfEventStream, from: nil)
+        menu.popUp(positioning: nil, at: location, in: view)
+    }
+}
+
+private extension NSImage {
+    /// A copy at `side` points square, for a menu item's icon.
+    func sized(_ side: CGFloat) -> NSImage? {
+        guard let copy = self.copy() as? NSImage else { return nil }
+        copy.size = NSSize(width: side, height: side)
+        return copy
+    }
+}

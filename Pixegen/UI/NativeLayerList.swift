@@ -824,6 +824,10 @@ final class LayerTableView: NSTableView {
                 session?.brushMode = key == "e" ? .erase : .paint
             }
             else if key == "w" { if !event.isARepeat { session?.pressWandKey() } }
+            else if key == "g", event.modifierFlags.contains(.shift), session?.tool == .gradient {
+                session?.resolveGradient()
+                session?.toggleGradientToolMode()
+            }
             else {
                 let tools: [String: NavigationTool] = ["a": .pathSelection, "i": .eyedropper, "c": .crop, "k": .slice, "r": .blur, "g": .gradient,
                                                        "j": .spotHealing, "s": .cloneStamp, "u": .shape, "p": .pen, "v": .move, "h": .hand]

@@ -52,7 +52,8 @@ struct ContentView: View {
                 LassoControls(session: session)
             }
             if session.tool == .gradient {
-                GradientControls(session: session)
+                if session.gradientToolMode == .paintBucket { PaintBucketControls(session: session) }
+                else { GradientControls(session: session) }
             }
             if session.tool == .type {
                 TypeControls(session: session)
@@ -367,7 +368,9 @@ struct ContentView: View {
             session.pathSelectionMode == .direct
                 ? "Click a point to select it · Shift-click adds · Drag points or handles to reshape · Option-drag a handle to break the curve · Delete removes points · Shift-A for Path Selection"
                 : "Click a shape to select its path · Shift-click adds shapes, to combine them · Drag to move · Shift-A for Direct Selection to move its points"
-        case .gradient: "Drag to draw · Drag ends to adjust · Shift 45° · 1–0 opacity · Enter apply · Escape cancel"
+        case .gradient:
+            session.gradientToolMode == .paintBucket ? "Click to fill similar pixels with the foreground color · 1–0 opacity · Shift-G for Gradient"
+            : "Drag to draw · Drag ends to adjust · Shift 45° · 1–0 opacity · Enter apply · Escape cancel"
         case .crop: "Drag to crop · Enter apply · Escape cancel · Space to pan"
         case .slice: "Drag to slice · Drag a slice or its handles to adjust · Shift-drag adds a slice over one · Delete removes · Space to pan"
         case .move: "Drag to move · Handles to resize · Circle to rotate · 1–0 layer opacity · Space to pan"

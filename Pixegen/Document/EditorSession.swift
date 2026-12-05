@@ -142,7 +142,7 @@ enum NavigationTool: String, CaseIterable {
         case .spotHealing: "Spot Healing Brush (J)"
         case .cloneStamp: "Clone Stamp (S) · Option-click sets the source"
         case .blur: "Smear (R)"
-        case .gradient: "Gradient (G)"
+        case .gradient: "Gradient (G) · Shift-G switches to Paint Bucket · Hold for both"
         case .pen: "Pen (P) · Shift-P steps through the Pen tools · Hold for all five"
         case .pathSelection: "Path Selection (A) · Shift-A switches to Direct Selection · Hold for both"
         case .shape: "Shape (U) · Shift-U steps through the shapes · Hold for more shapes"
@@ -391,6 +391,9 @@ final class EditorSession {
     var backgroundColor = PaletteColor.white { didSet { refreshGradient() } }
     var gradientSettings = GradientSettings() { didSet { refreshGradient() } }
     var gradientEdit: GradientEdit?
+    /// The Gradient tool's two modes, and the Paint Bucket's options.
+    var gradientToolMode = GradientToolMode.gradient
+    var bucketSettings = BucketSettings()
     var lassoDraft: LassoDraft?
     var lassoKind = LassoKind.freehand
     var marqueeKind = LassoKind.rectangle
@@ -651,7 +654,7 @@ final class EditorSession {
         case .blur: blurMode = next(blurMode)
         case .spotHealing: spotHealingMode = next(spotHealingMode)
         case .cloneStamp: cloneSettings.sampleAllLayers.toggle()
-        case .gradient: gradientSettings.shape = next(gradientSettings.shape)
+        case .gradient: if gradientToolMode == .gradient { gradientSettings.shape = next(gradientSettings.shape) }
         default: break
         }
     }

@@ -287,6 +287,12 @@ final class CanvasView: NSView {
         angle.lineWidth = 2
         return outlinedCursor(size: NSSize(width: 24, height: 26), hotSpot: tip, [(angle, .black, .white)])
     }()
+    /// The Paint Bucket's pointer: the bucket, the drop it pours the hot spot.
+    static let paintBucketCursor: NSCursor = {
+        guard let image = NSImage(named: "PaintBucketCursor") else { return .crosshair }
+        image.size = NSSize(width: 24, height: 24)
+        return NSCursor(image: image, hotSpot: NSPoint(x: 20, y: 20))
+    }()
     /// The Slice tool's pointer: a craft knife, its blade's tip the hot spot.
     static let knifeCursor: NSCursor = {
         let blade = NSBezierPath()
@@ -1730,6 +1736,7 @@ final class CanvasView: NSView {
             : session.tool == .pen ? penCursor(at: window.map { convert($0.mouseLocationOutsideOfEventStream, from: nil) })
             : session.tool == .zoom ? (optionHeld ? Self.zoomOutCursor : Self.zoomInCursor)
             : session.tool == .slice ? Self.knifeCursor
+            : session.tool == .gradient && session.gradientToolMode == .paintBucket ? Self.paintBucketCursor
             : .crosshair
     }
 
@@ -2180,6 +2187,9 @@ final class CanvasView: NSView {
         } else if session.tool.isSelectionTool {
             lassoMouseDown(at: point, event: event)
             refreshLassoCursor()
+        } else if session.tool == .gradient, session.gradientToolMode == .paintBucket, let document = session.document {
+            let pixel = session.viewport.documentPoint(from: point, documentSize: document.size)
+            Task { await session.paintBucket(at: pixel); synchronizeDisplay() }
         } else if session.tool == .gradient {
             beginGradientDrag(at: point)
         } else if session.tool == .type {
@@ -2783,7 +2793,10 @@ final class CanvasView: NSView {
             case "j": session.selectTool(.spotHealing)
             case "s": session.selectTool(.cloneStamp)
             case "t": session.selectTool(.type)
-            case "g": session.selectTool(.gradient)
+            case "g":
+                if event.modifierFlags.contains(.shift), session.tool == .gradient { session.resolveGradient(); session.toggleGradientToolMode() }
+                else { session.selectTool(.gradient) }
+                synchronizeDisplay()
             case "u":
                 if event.modifierFlags.contains(.shift), session.tool == .shape { session.toggleShapeKind() }
                 else { session.selectTool(.shape) }
