@@ -21,6 +21,21 @@ struct PaletteLayout: Codable, Equatable, RawRepresentable {
 
     init() {}
 
+    // Coded by hand: a RawRepresentable's own Codable would encode through `rawValue`, which encodes again, forever.
+    private enum CodingKeys: String, CodingKey { case placements, layersHeight }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        placements = try container.decodeIfPresent([String: PalettePlacement].self, forKey: .placements) ?? [:]
+        layersHeight = try container.decodeIfPresent(Double.self, forKey: .layersHeight)
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(placements, forKey: .placements)
+        try container.encodeIfPresent(layersHeight, forKey: .layersHeight)
+    }
+
     init?(rawValue: String) {
         guard let data = rawValue.data(using: .utf8),
               let layout = try? JSONDecoder().decode(PaletteLayout.self, from: data) else { return nil }
