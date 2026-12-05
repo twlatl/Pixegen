@@ -205,10 +205,26 @@ extension EditorSession {
         case .dither: previewDitherColor()
         case .dialog: previewDialogColor()
         case .shapeFill:
-            guard shapeBarLayer != nil else { return }
+            guard shapeBarLayer != nil else {
+                // No shape selected: the tool's next shape follows, as the picker stays open while it's drawn.
+                shapeFilled = true
+                switch colorPicker.paint {
+                case .color(let color): if !isMaskSelected { foregroundColor = color }; shapeFillGradient = nil
+                case .gradient(let gradient): shapeFillGradient = gradient
+                }
+                return
+            }
             applyShapeFill(colorPicker.paint)
             colorPicker.restyled = true
         case .shapeStroke:
+            if shapeBarLayer == nil {
+                shapeStrokeEnabled = true
+                switch colorPicker.paint {
+                case .color(let color): shapeStrokeColor = color; shapeStrokeGradient = nil
+                case .gradient(let gradient): shapeStrokeGradient = gradient
+                }
+                return
+            }
             guard let style = shapeBarLayer?.liveShape?.style, style.kind != .line else { return }
             applyShapeStroke(colorPicker.paint)
             colorPicker.restyled = true
@@ -274,7 +290,7 @@ extension EditorSession {
     func cancelColorPicker() -> Bool {
         guard colorPicker != nil else { return false }
         if eyedropper?.intoPicker == true { finishEyedropper(commit: false) }
-        closeColorPicker(commit: false)
+        closeColorPicker(commit: true)
         return true
     }
 

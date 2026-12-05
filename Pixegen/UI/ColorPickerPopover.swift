@@ -6,8 +6,8 @@ extension PaletteColor {
 }
 
 /// The app's color picker, in a popover pointing at the color well that opened it. What it edits follows its color
-/// live. It stays open whatever else is clicked (its own menus, the canvas, the Colors panel) until Escape, which puts
-/// the original back, or another click on its well, which keeps the color.
+/// live. Escape, a click outside it or another click on its well closes it, keeping the color. Its own menus, the
+/// Colors panel and the eyedropper's canvas clicks don't count as outside.
 @MainActor
 final class ColorPopoverController: NSObject, NSPopoverDelegate {
     private var popover: NSPopover?
@@ -15,7 +15,7 @@ final class ColorPopoverController: NSObject, NSPopoverDelegate {
     private weak var anchor: NSView?
     /// The picker this popover shows, so closing it never closes one opened since.
     private weak var shown: ColorPickerState?
-    private var cancelled = false
+    private var clickMonitor: Any?
     /// The well the popover points at, or the tool rail's swatch for a picker opened from elsewhere.
     weak var fallbackAnchor: NSView?
 
@@ -28,7 +28,6 @@ final class ColorPopoverController: NSObject, NSPopoverDelegate {
         self.anchor = anchor
         shown = state
         session.colorPickerAnchor = anchor
-        cancelled = false
         let container = EscapeCatchingView()
         let hosting = NSHostingView(rootView: ColorPickerPopover(session: session, state: state, recents: RecentColors.shared,
                                                                  colorPanel: { [weak self] in self?.showColorPanel(state) }))
@@ -41,21 +40,43 @@ final class ColorPopoverController: NSObject, NSPopoverDelegate {
             hosting.bottomAnchor.constraint(equalTo: container.bottomAnchor),
         ])
         container.cancel = { [weak self, weak session] in
-            // Escape stops the eyedropper first; with nothing sampling, it puts the original color back.
-            if session?.eyedropper != nil { session?.finishEyedropper(commit: false) } else { self?.cancel() }
+            // Escape stops the eyedropper first; with nothing sampling, it closes the picker, keeping the color.
+            if session?.eyedropper != nil { session?.finishEyedropper(commit: false) } else { self?.close() }
         }
         let controller = NSViewController()
         controller.view = container
         let popover = NSPopover()
         popover.contentViewController = controller
         popover.contentSize = hosting.fittingSize
-        // Not transient: a click outside, even on the menu that switches Color and Gradient, leaves it open.
+        // Not transient, which would also close it on clicks in its own menus and the Colors panel: clicks outside are
+        // watched for below instead.
         popover.behavior = .applicationDefined
         popover.animates = false
         popover.delegate = self
         self.popover = popover
         popover.show(relativeTo: anchor.bounds, of: anchor, preferredEdge: .maxY)
         container.window?.makeFirstResponder(container)
+        removeClickMonitor()
+        clickMonitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]) { [weak self] event in
+            self?.clickedOutside(event)
+            return event
+        }
+    }
+
+    /// Closes the popover, keeping the color, for a click that lands outside it. A click on the well that opened it is
+    /// left to the well, which closes the picker itself.
+    private func clickedOutside(_ event: NSEvent) {
+        guard let popover, popover.isShown, session?.eyedropper == nil else { return }
+        guard let window = event.window, window !== popover.contentViewController?.view.window,
+              window !== NSColorPanel.shared, window !== NSApp.modalWindow else { return }
+        if let anchor, anchor.window === window,
+           anchor.convert(anchor.bounds, to: nil).contains(event.locationInWindow) { return }
+        close()
+    }
+
+    private func removeClickMonitor() {
+        if let clickMonitor { NSEvent.removeMonitor(clickMonitor) }
+        clickMonitor = nil
     }
 
     /// Closes the popover, keeping the color.
@@ -63,22 +84,17 @@ final class ColorPopoverController: NSObject, NSPopoverDelegate {
         popover?.close()
     }
 
-    /// Closes the popover and puts the original color back.
-    func cancel() {
-        cancelled = true
-        popover?.close()
-    }
-
     func popoverShouldClose(_ popover: NSPopover) -> Bool {
         // A click on the canvas while sampling is the sample, not a click away; nor is one in the Colors panel or in a
         // name prompt the popover put up.
-        if session?.eyedropper != nil, !cancelled { return false }
+        if session?.eyedropper != nil { return false }
         if let window = NSApp.currentEvent?.window, window === NSColorPanel.shared || window === NSApp.modalWindow { return false }
         return true
     }
 
     func popoverDidClose(_ notification: Notification) {
         detachColorPanel()
+        removeClickMonitor()
         guard let session else { return }
         let closing = shown
         popover = nil
@@ -86,7 +102,7 @@ final class ColorPopoverController: NSObject, NSPopoverDelegate {
         // Only the picker this popover showed: a well that opened another one replaced it already.
         guard let closing, session.colorPicker === closing else { return }
         if session.eyedropper?.intoPicker == true { session.finishEyedropper(commit: false) }
-        session.closeColorPicker(commit: !cancelled)
+        session.closeColorPicker(commit: true)
         session.colorPickerAnchor = nil
     }
 

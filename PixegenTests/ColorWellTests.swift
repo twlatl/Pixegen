@@ -24,14 +24,14 @@ struct ColorWellTests {
     private let red = PaletteColor(red: 1, green: 0, blue: 0)
     private let blue = PaletteColor(red: 0, green: 0, blue: 1)
 
-    @Test func theSwatchFollowsThePickerLiveAndEscapePutsItBack() throws {
+    @Test func theSwatchFollowsThePickerLiveAndEscapeKeepsIt() throws {
         let session = try session()
         session.openColorPicker(background: false)
         session.colorPicker?.hsb.setRGB(PaletteColor(red: 0, green: 1, blue: 0))
         session.previewPickerColor()
         #expect(session.foregroundColor.hex == "00FF00", "live, before the picker closes")
         session.closeColorPicker(commit: false)
-        #expect(session.foregroundColor == .black)
+        #expect(session.foregroundColor == .black, "a cancelled picker still puts the original back")
 
         session.openColorPicker(background: true)
         session.colorPicker?.hsb.setRGB(red)
@@ -96,6 +96,18 @@ struct ColorWellTests {
         #expect(session.foregroundColor == red, "a shape's fill is its own, not the foreground color")
     }
 
+    @Test func theNextShapeFollowsThePickerWhileItIsStillOpen() throws {
+        let session = EditorSession()
+        session.createDocument(width: 100, height: 80, emptyLayer: true)
+        session.selectTool(.shape)
+        session.openFillColorPicker()
+        session.colorPicker?.hsb.setRGB(blue)
+        session.previewPickerColor()
+        #expect(session.shapeStyle.color == blue, "a shape drawn with the picker still open")
+        session.closeColorPicker(commit: true)
+        #expect(session.shapeStyle.color == blue)
+    }
+
     @Test func theMagnifierShowsThePixelsAroundThePointer() throws {
         let session = try session()
         let patch = try #require(session.compositePatch(around: CGPoint(x: 1, y: 2)))
@@ -139,7 +151,7 @@ struct ColorWellTests {
         #expect(session.swatch(added) == nil)
     }
 
-    @Test func thePopoverPointsAtItsWellKeepsTheColorAndEscapeRevertsIt() throws {
+    @Test func thePopoverPointsAtItsWellAndKeepsTheColorWhenClosed() throws {
         NSApp.activate(ignoringOtherApps: true)
         let session = try session()
         let window = NSWindow(contentRect: CGRect(x: 200, y: 200, width: 400, height: 300), styleMask: [.titled], backing: .buffered, defer: false)
@@ -154,18 +166,18 @@ struct ColorWellTests {
         #expect(controller.isShown)
         session.colorPicker?.hsb.setRGB(blue)
         session.previewPickerColor()
-        controller.cancel()
+        controller.close()
         RunLoop.main.run(until: Date().addingTimeInterval(0.2))
-        #expect(!controller.isShown && session.colorPicker == nil && session.foregroundColor == .black)
+        #expect(!controller.isShown && session.colorPicker == nil && session.foregroundColor == blue)
 
         session.colorPickerAnchor = anchor
         session.openColorPicker(background: false)
         controller.show(try #require(session.colorPicker), session: session)
-        session.colorPicker?.hsb.setRGB(blue)
+        session.colorPicker?.hsb.setRGB(red)
         session.previewPickerColor()
         controller.close()
         RunLoop.main.run(until: Date().addingTimeInterval(0.2))
-        #expect(session.colorPicker == nil && session.foregroundColor == blue, "closing keeps the color")
+        #expect(session.colorPicker == nil && session.foregroundColor == red, "closing keeps the color")
     }
 
     /// A filter panel's, the layer effects' or a dialog's color opens the picker in its own window (PBX-32); the
@@ -200,7 +212,7 @@ struct ColorWellTests {
         session.colorPicker?.hsb.setRGB(blue)
         session.previewPickerColor()
         #expect(session.cancelColorPicker(), "Escape, from wherever the keys are")
-        #expect(session.colorPicker == nil && session.backgroundColor == .white, "with the original color back")
+        #expect(session.colorPicker == nil && session.backgroundColor == blue, "keeping the color")
         #expect(!session.cancelColorPicker(), "nothing to close")
 
         // A well that goes away takes its picker with it.
