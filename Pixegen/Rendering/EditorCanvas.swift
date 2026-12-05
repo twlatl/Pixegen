@@ -291,7 +291,7 @@ final class CanvasView: NSView {
     static let paintBucketCursor: NSCursor = {
         guard let image = NSImage(named: "PaintBucketCursor") else { return .crosshair }
         image.size = NSSize(width: 24, height: 24)
-        return NSCursor(image: image, hotSpot: NSPoint(x: 3, y: 15))
+        return NSCursor(image: image, hotSpot: NSPoint(x: 3, y: 12))
     }()
     /// The Slice tool's pointer: a craft knife, its blade's tip the hot spot.
     static let knifeCursor: NSCursor = {
