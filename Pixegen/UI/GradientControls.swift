@@ -144,7 +144,7 @@ enum GradientToolMenu {
                 session.gradientToolMode = mode
                 session.selectTool(.gradient)
             }
-            item.setIcon(mode == .gradient ? .toolMenuIcon(GradientToolIcon()) : NSImage(systemSymbolName: "paintbucket", accessibilityDescription: nil))
+            item.setIcon(mode == .gradient ? .toolMenuIcon(GradientToolIcon()) : NSImage(named: "PaintBucketIcon")?.sized(14))
             item.state = session.tool == .gradient && mode == session.gradientToolMode ? .on : .off
             // Shown, not bound: G picks the tool, Shift-G the other one.
             item.keyEquivalent = "g"
@@ -153,5 +153,14 @@ enum GradientToolMenu {
         }
         let location = view.convert(window.mouseLocationOutsideOfEventStream, from: nil)
         menu.popUp(positioning: nil, at: location, in: view)
+    }
+}
+
+private extension NSImage {
+    /// A copy at `side` points square, for a menu item's icon.
+    func sized(_ side: CGFloat) -> NSImage? {
+        guard let copy = self.copy() as? NSImage else { return nil }
+        copy.size = NSSize(width: side, height: side)
+        return copy
     }
 }

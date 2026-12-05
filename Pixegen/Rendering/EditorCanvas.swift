@@ -287,6 +287,12 @@ final class CanvasView: NSView {
         angle.lineWidth = 2
         return outlinedCursor(size: NSSize(width: 24, height: 26), hotSpot: tip, [(angle, .black, .white)])
     }()
+    /// The Paint Bucket's pointer: the bucket, its drip (where it pours) the hot spot.
+    static let paintBucketCursor: NSCursor = {
+        guard let image = NSImage(named: "PaintBucketCursor") else { return .crosshair }
+        image.size = NSSize(width: 24, height: 24)
+        return NSCursor(image: image, hotSpot: NSPoint(x: 3, y: 15))
+    }()
     /// The Slice tool's pointer: a craft knife, its blade's tip the hot spot.
     static let knifeCursor: NSCursor = {
         let blade = NSBezierPath()
@@ -1730,6 +1736,7 @@ final class CanvasView: NSView {
             : session.tool == .pen ? penCursor(at: window.map { convert($0.mouseLocationOutsideOfEventStream, from: nil) })
             : session.tool == .zoom ? (optionHeld ? Self.zoomOutCursor : Self.zoomInCursor)
             : session.tool == .slice ? Self.knifeCursor
+            : session.tool == .gradient && session.gradientToolMode == .paintBucket ? Self.paintBucketCursor
             : .crosshair
     }
 

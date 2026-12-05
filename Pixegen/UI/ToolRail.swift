@@ -213,7 +213,7 @@ struct ToolRailStack: View {
 
     // The rail's button in pieces: as one expression the type checker times out (Xcode 26.6).
     @ViewBuilder private func toolIcon(_ tool: NavigationTool) -> some View {
-        if tool == .gradient, session.gradientToolMode == .paintBucket { Image(systemName: "paintbucket").font(.system(size: 17)) }
+        if tool == .gradient, session.gradientToolMode == .paintBucket { Image("PaintBucketIcon").resizable().scaledToFit().frame(width: 18, height: 18) }
         else if tool == .gradient { GradientToolIcon().frame(width: 18, height: 18) }
         else if tool == .cloneStamp { CloneStampToolIcon().frame(width: 18, height: 18) }
         else if tool == .slice { SliceToolIcon().frame(width: 18, height: 18) }
