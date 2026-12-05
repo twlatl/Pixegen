@@ -141,7 +141,12 @@ struct PixegenApp: App {
                         Toggle("Align", isOn: $showsAlignPanel)
                         Toggle("Color and Swatches", isOn: $showsColorPalette)
                         Toggle("Layers", isOn: $showsLayersPanel)
-                        Button("Reset Panel Positions") { paletteLayout = PaletteLayout() }
+                        Button("Reset Panel Positions") {
+                            paletteLayout = PaletteLayout()
+                            showsAlignPanel = true
+                            showsColorPalette = true
+                            showsLayersPanel = true
+                        }
                         Divider()
                         // Print: the canvas as the chosen CMYK profile will print it, tucked in a submenu as few need it. No
                         // shortcuts (Photoshop's ⌘Y sits by ⌘U and would be hit by mistake); Search Commands finds them.
