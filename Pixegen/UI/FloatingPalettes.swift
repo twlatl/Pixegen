@@ -53,7 +53,7 @@ enum PaletteGeometry {
     /// How close an edge must come to another's to be pulled flush against it.
     static let snapDistance: CGFloat = 14
     /// The strip along the top of each card that moves it.
-    static let gripHeight: CGFloat = 12
+    static let gripHeight: CGFloat = 18
     static let cornerRadius: CGFloat = 10
     /// The Layers panel's shortest open height.
     static let minimumLayersHeight: CGFloat = 160
@@ -101,6 +101,8 @@ struct FloatingPalettes: View {
     var exportSlices: () -> Void
     @AppStorage("layersPanelWidth") private var storedWidth = 252.0
     @AppStorage("colorPalette.visible") private var showsColorPalette = true
+    @AppStorage("alignPanel.visible") private var showsAlignPanel = true
+    @AppStorage("layersPanel.visible") private var showsLayersPanel = true
     @AppStorage("layersPanel.collapsed") private var layersCollapsed = false
     @AppStorage("alignPanel.collapsed") private var alignCollapsed = false
     @AppStorage("colorPalette.collapsed") private var colorCollapsed = false
@@ -118,7 +120,33 @@ struct FloatingPalettes: View {
     private var width: CGFloat { min(LayersPanel.widths.upperBound, max(LayersPanel.widths.lowerBound, storedWidth)) }
 
     private var visible: [PaletteID] {
-        PaletteID.allCases.filter { $0 != .color || showsColorPalette }
+        PaletteID.allCases.filter(isShown)
+    }
+
+    /// Export for Web takes Layers' place and shows whether or not Layers is open.
+    private func isShown(_ id: PaletteID) -> Bool {
+        switch id {
+        case .align: showsAlignPanel
+        case .color: showsColorPalette
+        case .layers: showsLayersPanel || session.exportPanelOpen
+        }
+    }
+
+    private func close(_ id: PaletteID) {
+        switch id {
+        case .align: showsAlignPanel = false
+        case .color: showsColorPalette = false
+        case .layers:
+            if session.exportPanelOpen { session.closeExportPanel() } else { showsLayersPanel = false }
+        }
+    }
+
+    private func title(_ id: PaletteID) -> String {
+        switch id {
+        case .align: "Align"
+        case .color: "Color and Swatches"
+        case .layers: session.exportPanelOpen ? "Export for Web" : "Layers"
+        }
     }
 
     private func isCollapsed(_ id: PaletteID) -> Bool {
@@ -239,6 +267,15 @@ struct FloatingPalettes: View {
             .pointerStyle(dragging == id ? .grabActive : .grabIdle)
             .gesture(move(id))
             .help("Drag to move the panel")
+            .overlay(alignment: .leading) {
+                Button { close(id) } label: {
+                    Image(systemName: "xmark").font(.system(size: 8, weight: .bold))
+                        .frame(width: PaletteGeometry.gripHeight, height: PaletteGeometry.gripHeight)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain).foregroundStyle(.secondary).padding(.leading, 4)
+                .help("Close \(title(id))").accessibilityLabel("Close \(title(id))")
+            }
     }
 
     /// In the editor's coordinates, which don't move as the card does. A gesture on the card itself would measure
