@@ -1,14 +1,12 @@
 import AppKit
 import SwiftUI
 
-/// Pixegen ▸ About Pixegen: the app icon, version and credits (`Credits.html`) on the left, and the
-/// About art on the right. One window, brought forward again if it's already open.
+/// Pixegen ▸ About Pixegen: the app icon, name and version above the credits (`Credits.html`). One
+/// window, brought forward again if it's already open.
 @MainActor
 final class AboutWindowController: NSObject {
     static let shared = AboutWindowController()
-    /// The art is square, so the window is the sidebar beside it at its full height.
-    static let sidebarWidth: CGFloat = 400
-    static let size = NSSize(width: sidebarWidth + 640, height: 640)
+    static let size = NSSize(width: 400, height: 432)
 
     private(set) var window: NSWindow?
 
@@ -30,7 +28,7 @@ final class AboutWindowController: NSObject {
         // Open over a full-screen project window, rather than in a separate space.
         window.collectionBehavior = [.fullScreenAuxiliary, .moveToActiveSpace]
         // In a plain container: as the content view itself, the hosting view sizes the window to fit,
-        // adding the title bar's height on top of the art's although the content runs under the bar.
+        // adding the title bar's height on top of `size` although the content runs under the bar.
         let host = NSHostingView(rootView: AboutView())
         host.sizingOptions = []
         host.frame = NSRect(origin: .zero, size: Self.size)
@@ -52,7 +50,7 @@ final class AboutWindowController: NSObject {
     /// keep showing an older icon.
     static var appIcon: NSImage { NSImage(named: "AppIcon") ?? NSApp.applicationIconImage }
 
-    /// `Credits.html` in the sidebar's type: the system font, semibold where the HTML is bold, in a
+    /// `Credits.html` in the window's type: the system font, semibold where the HTML is bold, in a
     /// secondary color, keeping its links and paragraphs.
     static func credits(bundle: Bundle = .main) -> NSAttributedString {
         guard let url = bundle.url(forResource: "Credits", withExtension: "html"),
@@ -84,7 +82,8 @@ private struct CreditsView: NSViewRepresentable {
         text.isEditable = false
         text.isSelectable = true
         text.drawsBackground = false
-        text.textContainerInset = .zero
+        // Margins inside the scroll view, so it runs to the window's edges.
+        text.textContainerInset = NSSize(width: 44, height: 16)
         text.textContainer?.lineFragmentPadding = 0
         text.linkTextAttributes = [.foregroundColor: NSColor.secondaryLabelColor, .cursor: NSCursor.pointingHand]
         text.textStorage?.setAttributedString(AboutWindowController.credits())
@@ -98,33 +97,22 @@ private struct CreditsView: NSViewRepresentable {
 
 private struct AboutView: View {
     var body: some View {
-        HStack(spacing: 0) {
-            VStack(spacing: 0) {
-                Image(nsImage: AboutWindowController.appIcon)
-                    .resizable().frame(width: 128, height: 128)
-                    .padding(.bottom, 12)
-                Text(AboutWindowController.versionString())
-                    .font(.system(size: 13)).foregroundStyle(.secondary)
-                    .accessibilityIdentifier("aboutVersion")
-                    .padding(.bottom, 6)
-                Text("Pixegen").font(.system(size: 26, weight: .bold))
-                CreditsView()
-                    .padding(.top, 22)
-                .padding(.horizontal, 44)
-                .padding(.bottom, 32)
-            }
-            .padding(.top, 44)
-            .frame(width: AboutWindowController.sidebarWidth)
-            Image("AboutArt")
-                .resizable().interpolation(.high)
-                .aspectRatio(1, contentMode: .fill)
-                .frame(width: AboutWindowController.size.height, height: AboutWindowController.size.height)
-                .clipped()
-                .accessibilityLabel("A parrot on a branch, painted in Pixegen")
-                .accessibilityIdentifier("aboutArt")
+        VStack(spacing: 0) {
+            Image(nsImage: AboutWindowController.appIcon)
+                .resizable().frame(width: 96, height: 96)
+                .padding(.bottom, 8)
+            Text("Pixegen").font(.system(size: 26, weight: .bold))
+            Text(AboutWindowController.versionString())
+                .font(.system(size: 13)).foregroundStyle(.secondary)
+                .accessibilityIdentifier("aboutVersion")
+                .padding(.top, 4)
+            Divider()
+                .padding(.top, 20)
+            CreditsView()
         }
+        .padding(.top, 32)
         .frame(width: AboutWindowController.size.width, height: AboutWindowController.size.height)
-        // Under the title bar too, so the window is the art's height rather than that plus the bar's.
+        // Under the title bar too, so the window is `size` rather than that plus the bar's height.
         .ignoresSafeArea()
     }
 }
