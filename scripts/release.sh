@@ -6,8 +6,8 @@
 #   - notarization credentials saved once with:
 #       xcrun notarytool store-credentials "pixegen-notary" --apple-id "…" --team-id YOUR_TEAM_ID
 #   - create-dmg (brew install create-dmg)
-# The DMG window background is scripts/dmg/dmg-bg.jpg (600 × 380, the window's exact size) plus
-# dmg-bg-retina.jpg (1200 × 760) for Retina displays.
+# The DMG window background is scripts/dmg/dmg-bg.png (660 × 400) plus dmg-bg-retina.png (1320 × 800) for Retina
+# displays, both rendered from Design/Pixegen DMG background.svg.
 set -euo pipefail
 
 PROJECT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
@@ -53,13 +53,14 @@ mkdir -p "$STAGE"
 cp -R "$APP_PATH" "$STAGE/"
 DMG="$DIST/$APP-$VERSION.dmg"
 rm -f "$DMG"
-# Icon centers in the DMG window, in points from its top-left.
-APP_X=160
-APPLICATIONS_X=440
-ICON_Y=180
+# Icon centers in the DMG window, in points from its top-left: the centers of the background's two circles. It also
+# has a light pill behind each icon's name, placed for this icon size and text size.
+APP_X=170
+APPLICATIONS_X=490
+ICON_Y=190
 background=()
-LOW="$PROJECT_DIR/scripts/dmg/dmg-bg.jpg"
-HIGH="$PROJECT_DIR/scripts/dmg/dmg-bg-retina.jpg"
+LOW="$PROJECT_DIR/scripts/dmg/dmg-bg.png"
+HIGH="$PROJECT_DIR/scripts/dmg/dmg-bg-retina.png"
 if [[ -f "$LOW" && -f "$HIGH" ]]; then
   # Finder takes one background file; a TIFF holding both sizes stays sharp on Retina displays.
   sips -s format png -s dpiWidth 72 -s dpiHeight 72 "$LOW" --out "$WORK/background.png" >/dev/null
@@ -69,10 +70,11 @@ if [[ -f "$LOW" && -f "$HIGH" ]]; then
 elif [[ -f "$LOW" ]]; then
   background=(--background "$LOW")
 fi
+# The window's size includes its title bar (32) and the status bar (28), so it's 60 taller than the background.
 create-dmg \
   --volname "$APP" \
-  --window-pos 200 120 --window-size 600 380 \
-  --icon-size 128 --text-size 13 \
+  --window-pos 200 120 --window-size 660 460 \
+  --icon-size 96 --text-size 13 \
   --icon "$APP.app" "$APP_X" "$ICON_Y" --hide-extension "$APP.app" \
   --app-drop-link "$APPLICATIONS_X" "$ICON_Y" \
   "${background[@]}" \

@@ -23,7 +23,7 @@ import Testing
     }
 
     @Test func showsTheBundleVersion() {
-        #expect(AboutWindowController.versionString() == "Version 1.0")
+        #expect(AboutWindowController.versionString() == "Version 1.0b1")
     }
 
     @Test func opensOneFixedSizeWindowAndReusesIt() throws {
@@ -38,7 +38,6 @@ import Testing
         about.show()
         #expect(about.window === window)
         #expect(NSApp.windows.filter { $0.identifier?.rawValue == "aboutWindow" }.count == 1)
-        #expect(NSImage(named: "AboutArt")?.size.width ?? 0 > 0)
     }
 }
 

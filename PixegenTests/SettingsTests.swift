@@ -26,7 +26,7 @@ import Testing
     }
 
     @Test func updatesShowTheInstalledVersionAndWhenTheyWereLastChecked() {
-        #expect(SoftwareUpdate.installedVersion().hasPrefix("1.0 ("))
+        #expect(SoftwareUpdate.installedVersion().hasPrefix("1.0b1 ("))
         #expect(SoftwareUpdate.lastChecked(nil) == "Never")
         #expect(SoftwareUpdate.lastChecked(Date(timeIntervalSince1970: 1_800_000_000)) != "Never")
     }
