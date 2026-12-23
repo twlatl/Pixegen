@@ -2,5 +2,14 @@
 <rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
   <channel>
     <title>Pixegen</title>
+    <item>
+      <title>Version 1.0b1</title>
+      <pubDate>Wed, 23 Dec 2026 13:06:17 +0000</pubDate>
+      <sparkle:version>50</sparkle:version>
+      <sparkle:shortVersionString>1.0b1</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+      <link>https://github.com/twlatl/Pixegen/releases/tag/v1.0b1</link>
+      <enclosure url="https://github.com/twlatl/Pixegen/releases/download/v1.0b1/Pixegen.dmg" sparkle:edSignature="nrsPwSOojW5mk4SMCl2FCA9GJy9Rk13XzUTAe2gxmrPouhZQce6GwaMXn74c4tGqjuCnpO7om4efnIj3swKpBQ==" length="9888058" type="application/octet-stream"/>
+    </item>
   </channel>
 </rss>
