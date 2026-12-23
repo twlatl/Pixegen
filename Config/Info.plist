@@ -87,9 +87,8 @@
 	<true/>
 	<key>SUFeedURL</key>
 	<string>https://raw.githubusercontent.com/twlatl/Pixegen/main/appcast.xml</string>
-	<!-- TODO: replace with Pixegen's own EdDSA public key (Sparkle's generate_keys). This is still Compositor's. -->
 	<key>SUPublicEDKey</key>
-	<string>KZvD724t8QpzTR4OGrHrsCWt538TJ/g/qrTZii+o214=</string>
+	<string>gj0In3eIpj/gbMxHGsyvItM6wfe7IEvaLnRI8ou5+Xo=</string>
 	<key>SUEnableAutomaticChecks</key>
 	<true/>
 	<key>UTExportedTypeDeclarations</key>

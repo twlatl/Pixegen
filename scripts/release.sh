@@ -4,7 +4,7 @@
 # Needs, all kept out of this repository:
 #   - a "Developer ID Application" certificate in the login keychain
 #   - notarization credentials saved once with:
-#       xcrun notarytool store-credentials "pixegen-notary" --apple-id "…" --team-id YOUR_TEAM_ID
+#       xcrun notarytool store-credentials "pixegen-notary" --apple-id "…" --team-id NLX95WAPTM
 #   - create-dmg (brew install create-dmg)
 # The DMG window background is scripts/dmg/dmg-bg.png (660 × 400) plus dmg-bg-retina.png (1320 × 800) for Retina
 # displays, both rendered from Design/Pixegen DMG background.svg.
@@ -12,7 +12,7 @@ set -euo pipefail
 
 PROJECT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 APP=Pixegen
-TEAM=YOUR_TEAM_ID  # TODO: your Apple Developer team ID, also in scripts/ExportOptions.plist
+TEAM=NLX95WAPTM  # also in scripts/ExportOptions.plist
 IDENTITY="Developer ID Application"
 NOTARY_PROFILE=pixegen-notary
 # Built outside Dropbox: the extended attributes it adds to files make code signing fail.
