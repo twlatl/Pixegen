@@ -70,10 +70,10 @@ if [[ -f "$LOW" && -f "$HIGH" ]]; then
 elif [[ -f "$LOW" ]]; then
   background=(--background "$LOW")
 fi
-# The window's size includes its title bar (32) and the status bar (28), so it's 60 taller than the background.
+# The window's size includes its title bar, so it's 32 taller than the background. Finder's status bar is off by default.
 create-dmg \
   --volname "$APP" \
-  --window-pos 200 120 --window-size 660 460 \
+  --window-pos 200 120 --window-size 660 432 \
   --icon-size 96 --text-size 13 \
   --icon "$APP.app" "$APP_X" "$ICON_Y" --hide-extension "$APP.app" \
   --app-drop-link "$APPLICATIONS_X" "$ICON_Y" \
