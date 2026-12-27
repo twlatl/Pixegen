@@ -681,6 +681,8 @@ final class EditorSession {
     func previewTransform(_ value: LayerTransform) {
         guard value.isValid, transformEdit != nil else { return }
         transformEdit?.draft = value
+        // Perspective set by the sliders follows the box.
+        if let perspective = transformEdit?.perspective { transformEdit?.corners = perspective.corners(of: value) }
     }
     /// Option-drag duplicates selected roots with their descendants and drags the copies.
     func beginDuplicateTransform() {
@@ -794,7 +796,8 @@ final class EditorSession {
         value.origin.x += dx
         value.origin.y += dy
         previewTransform(value)
-        if let corners = transformEdit?.corners { previewCorners(corners.map { CGPoint(x: $0.x + dx, y: $0.y + dy) }) }
+        // A slider perspective has already followed the box.
+        if let corners = transformEdit?.corners, transformEdit?.perspective == nil { previewCorners(corners.map { CGPoint(x: $0.x + dx, y: $0.y + dy) }) }
         if !alreadyEditing { commitTransform() }
     }
     var showsNewDocument = false { didSet { resumeFileRequests() } }
