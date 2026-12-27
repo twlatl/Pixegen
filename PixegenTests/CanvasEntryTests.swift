@@ -53,6 +53,36 @@ import UniformTypeIdentifiers
         #expect(size.width == 64 && size.height == 32)
     }
 
+    /// A file copied in the Finder also puts its icon on the clipboard; the file's own size is the one wanted.
+    @Test func clipboardSuggestsACopiedFilesPixels() throws {
+        let pasteboard = NSPasteboard.withUniqueName()
+        defer { pasteboard.releaseGlobally() }
+        let url = try ImageImportTests().fixture(.jpeg)
+        defer { try? FileManager.default.removeItem(at: url) }
+        pasteboard.writeObjects([url as NSURL])
+        let size = try #require(NewCanvasSheet.clipboardDimensions(pasteboard))
+        #expect(size.width == 64 && size.height == 32)
+    }
+
+    @Test func tabTogglesPanelsAndShiftTabCyclesTheToolsMode() throws {
+        let session = EditorSession()
+        session.createDocument(width: 100, height: 100)
+        session.selectTool(.brush)
+        let canvas = CanvasView(session: session)
+        func tab(_ flags: NSEvent.ModifierFlags) throws -> NSEvent {
+            try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: flags, timestamp: 0,
+                windowNumber: 0, context: nil, characters: "\t", charactersIgnoringModifiers: "\t", isARepeat: false, keyCode: 48))
+        }
+        defer { PanelVisibility.shared.hidden = false }
+        let mode = session.brushMode
+        canvas.keyDown(with: try tab([]))
+        #expect(PanelVisibility.shared.hidden && session.brushMode == mode)
+        canvas.keyDown(with: try tab([]))
+        #expect(!PanelVisibility.shared.hidden)
+        canvas.keyDown(with: try tab(.shift))
+        #expect(!PanelVisibility.shared.hidden && session.brushMode != mode)
+    }
+
     @Test func mountingCanvasGivesItKeyboardFocus() async {
         let session = EditorSession()
         session.createDocument(width: 100, height: 100)

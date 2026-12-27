@@ -37,7 +37,7 @@ extension EditorSession {
         guard canEditLayers, let document else { return }
         let canvas = document.size
         finishOpacityEdit()
-        beginEdit(clockwise ? "Rotate Canvas 90° Clockwise" : "Rotate Canvas 90° Counterclockwise")
+        beginEdit(clockwise ? "Rotate Canvas 90° Clockwise" : "Rotate Canvas 90° Counterclockwise", movesLockedLayers: true)
         var layers = document.layers
         for index in layers.indices {
             layers[index].transform = layers[index].transform.quarterTurned(clockwise: clockwise, canvas: canvas)

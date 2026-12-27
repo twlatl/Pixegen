@@ -133,7 +133,7 @@ extension EditorSession {
 
     func applyDocumentSize(_ snapshot: ProjectSnapshot, actionName: String) {
         guard document?.id == snapshot.manifest.documentID else { return }
-        beginEdit(actionName)
+        beginEdit(actionName, movesLockedLayers: true)
         let m = snapshot.manifest
         document = CanvasDocument(id: m.documentID, width: m.width, height: m.height,
             layers: snapshot.documentLayers, resolution: m.resolution ?? 72, guides: m.guides ?? [],

@@ -452,7 +452,9 @@ struct NewCanvasSheet: View {
     @State private var form: PresetForm?
     /// A saved preset's name is being edited, so Return renames it instead of creating the canvas.
     @State private var renamingPreset = false
-    @State private var suggestedClipboardSize = false
+    /// The clipboard's change count when its size was last offered, so one copy fills the fields only once and a size
+    /// typed over it stays.
+    @State private var offeredClipboard: Int?
     @FocusState private var focusedField: NewCanvasField?
 
     private var formVisible: Bool { form != nil && category.showsMine }
@@ -476,6 +478,10 @@ struct NewCanvasSheet: View {
         }
         .disabled(session.isImporting || session.showsBusy)
         .onAppear(perform: appear)
+        // Something copied in another app while this screen was up.
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            offerClipboardSize()
+        }
     }
 
     private func card(width: CGFloat, height: CGFloat) -> some View {
@@ -552,15 +558,14 @@ struct NewCanvasSheet: View {
     }
 
     private func appear() {
-        if !suggestedClipboardSize {
-            suggestedClipboardSize = true
-            if session.skipsInitialClipboardCanvasSize {
-                session.skipsInitialClipboardCanvasSize = false
-            } else if let size = Self.clipboardDimensions() {
-                draft.applyClipboard(width: size.width, height: size.height)
-            }
-        }
+        offerClipboardSize()
         focusedField = .width
+    }
+    private func offerClipboardSize() {
+        let pasteboard = EditorSession.pasteboard
+        guard offeredClipboard != pasteboard.changeCount else { return }
+        offeredClipboard = pasteboard.changeCount
+        if let size = Self.clipboardDimensions(pasteboard) { draft.applyClipboard(width: size.width, height: size.height) }
     }
     private func create() {
         guard let width = draft.pixelWidth, let height = draft.pixelHeight, draft.resolutionIsValid else { return }
@@ -581,21 +586,34 @@ struct NewCanvasSheet: View {
         self.form = nil
     }
 
+    /// The pixel size of what's on the clipboard: an image file copied in the Finder, or else image data.
     static func clipboardDimensions(_ pasteboard: NSPasteboard = .general) -> (width: Int, height: Int)? {
-        for type in [NSPasteboard.PasteboardType.png, .tiff] {
-            guard let data = pasteboard.data(forType: type),
-                  let source = CGImageSourceCreateWithData(data as CFData, nil),
-                  let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
-                  var width = properties[kCGImagePropertyPixelWidth] as? Int,
-                  var height = properties[kCGImagePropertyPixelHeight] as? Int else { continue }
-            if let orientation = properties[kCGImagePropertyOrientation] as? Int, (5...8).contains(orientation) {
-                swap(&width, &height)
-            }
-            guard CanvasDocument.validDimension(String(width)) != nil,
-                  CanvasDocument.validDimension(String(height)) != nil else { continue }
-            return (width, height)
+        let urls = pasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL] ?? []
+        // A copied file also puts its icon on the clipboard as an image, whose size would mean nothing.
+        if !urls.isEmpty {
+            return urls.lazy.compactMap { CGImageSourceCreateWithURL($0 as CFURL, nil).flatMap(dimensions) }.first
+        }
+        // PNG and TIFF first, then whatever else is there that ImageIO reads (a JPEG or HEIC copied on its own).
+        let readable = Set(CGImageSourceCopyTypeIdentifiers() as? [String] ?? [])
+        let others = (pasteboard.types ?? []).filter { readable.contains($0.rawValue) }
+        for type in [NSPasteboard.PasteboardType.png, .tiff] + others {
+            if let data = pasteboard.data(forType: type),
+               let source = CGImageSourceCreateWithData(data as CFData, nil), let size = dimensions(source) { return size }
         }
         return nil
+    }
+
+    /// An image's size as it's shown, turned by its orientation, when a canvas can be that size.
+    private static func dimensions(_ source: CGImageSource) -> (width: Int, height: Int)? {
+        guard let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+              var width = properties[kCGImagePropertyPixelWidth] as? Int,
+              var height = properties[kCGImagePropertyPixelHeight] as? Int else { return nil }
+        if let orientation = properties[kCGImagePropertyOrientation] as? Int, (5...8).contains(orientation) {
+            swap(&width, &height)
+        }
+        guard CanvasDocument.validDimension(String(width)) != nil,
+              CanvasDocument.validDimension(String(height)) != nil else { return nil }
+        return (width, height)
     }
 }
 

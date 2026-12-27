@@ -337,7 +337,7 @@ struct TextOnPathTests {
         await #expect(throws: (any Error).self) { _ = try await ProjectStore.shared.load(from: url) }
     }
 
-    @Test func anOffsetSavesAsVersion25AndReopens() async throws {
+    @Test func anOffsetSavesAndReopens() async throws {
         let session = makeSession()
         draw(session, .ellipse, CGRect(x: 100, y: 100, width: 200, height: 200))
         let layer = try type(session, "Spaced", near: CGPoint(x: 200, y: 100))
@@ -350,7 +350,7 @@ struct TextOnPathTests {
         let url = root.appendingPathComponent("Offset.pbox")
         try await ProjectStore.shared.save(try #require(session.projectSnapshot()), to: url)
         let loaded = try await ProjectStore.shared.load(from: url)
-        #expect(loaded.manifest.version == 25)
+        #expect(loaded.manifest.version == ProjectManifest.current)
         #expect(loaded.manifest.layers.first { $0.id == layer.id }?.text?.path?.offset == 24)
 
         var older = loaded.manifest

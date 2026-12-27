@@ -132,7 +132,7 @@ struct ContentView: View {
                                 .padding(.bottom, 14)
                                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
                             }
-                            if showsNavigator, !session.canvasOnly, session.viewport.zoom >= NavigatorMinimap.zoomShown {
+                            if showsNavigator, !session.canvasOnly, !PanelVisibility.shared.hidden, session.viewport.zoom >= NavigatorMinimap.zoomShown {
                                 NavigatorMinimap(session: session)
                                     .padding(12)
                                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
@@ -176,14 +176,15 @@ struct ContentView: View {
         }
         // The right-hand panels float over the editor the same way, each movable on its own and snapping to the others.
         .overlay {
-            if !session.canvasOnly, session.document != nil {
+            // Export for Web is a panel too, but it's the thing being worked in, so Tab leaves it up.
+            if !session.canvasOnly, session.document != nil, !PanelVisibility.shared.hidden || session.exportPanelOpen {
                 FloatingPalettes(session: session, canvasFrame: canvasFrame) { Task { await projects?.exportSlices() } }
             }
         }
         // The tools float over the editor instead of taking a column: the canvas uses that width, and the rail
         // can be dragged anywhere in here, including over the canvas.
         .overlay {
-            if !session.canvasOnly, session.document != nil {
+            if !session.canvasOnly, session.document != nil, !PanelVisibility.shared.hidden {
                 FloatingToolRail(session: session, canvasFrame: canvasFrame)
             }
         }
@@ -321,7 +322,7 @@ struct ContentView: View {
         let operates = kind != .line && (session.shapeMode == .path ? session.workPath != nil
             : session.shapeMode == .shape && session.pathLayer?.liveShape.map { $0.style.kind != .line } == true)
         let operations = operates ? " · Press with Shift to add to the shape, Option to subtract" : ""
-        return "\(action) · Shift \(shift) · Option from center · Space mid-drag moves it\(operations) · Shift-U or Tab for the next shape · Escape cancel"
+        return "\(action) · Shift \(shift) · Option from center · Space mid-drag moves it\(operations) · Shift-U or Shift-Tab for the next shape · Escape cancel"
     }
     /// The status bar's hint for the tool in hand.
     private var toolHint: String {
@@ -332,8 +333,8 @@ struct ContentView: View {
                 : "Drag a rectangle · Shift add · Option subtract · Shift again mid-drag square · Drag inside to move · ⌘-drag moves pixels · Delete clears · ⌘D deselect"
         case .wand:
             session.wandMode == .object
-                ? "Click an object to select its outline · Tab for Wand · Shift add · Option subtract · Drag inside to move · ⌘-drag moves pixels · Delete clears · ⌘D deselect"
-                : "Click to select similar colors · Tab for Object · Shift add · Option subtract · Drag inside to move · ⌘-drag moves pixels · Delete clears · ⌘D deselect"
+                ? "Click an object to select its outline · Shift-Tab for Wand · Shift add · Option subtract · Drag inside to move · ⌘-drag moves pixels · Delete clears · ⌘D deselect"
+                : "Click to select similar colors · Shift-Tab for Object · Shift add · Option subtract · Drag inside to move · ⌘-drag moves pixels · Delete clears · ⌘D deselect"
         case .lasso:
             session.lassoKind == .freehand
                 ? "Drag to select · Drag inside to move · Shift add · Option subtract · Delete clears · ⌥⌫/⌘⌫ fill · ⌘D deselect"

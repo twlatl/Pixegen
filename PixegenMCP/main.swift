@@ -98,7 +98,7 @@ tool("add_path", "Create an editable custom shape from pen knots in canvas pixel
 tool("select_layer", "Select a layer by its ID.", ["layer_id": uuid])
 tool("edit_layer", "Edit layer appearance and placement in one undo step. Transform coordinates and unrotated "
      + "dimensions use canvas pixels, with a top-left origin. Rotation is clockwise in degrees.", ["layer_id": uuid],
-     ["name": string, "visible": boolean, "opacity": ["type": "number", "minimum": 0, "maximum": 1],
+     ["name": string, "visible": boolean, "locked": boolean, "opacity": ["type": "number", "minimum": 0, "maximum": 1],
       "blend_mode": string, "transform": transform])
 tool("duplicate_layer", "Duplicate a layer using the editor's native duplication rules.", ["layer_id": uuid])
 tool("move_layer", "Move a layer one position up or down among its siblings.",

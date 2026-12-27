@@ -116,7 +116,7 @@ extension EditorSession {
     /// What Align moves, each as one piece: a selected layer, or a selected folder with everything visible in it.
     /// A layer inside a selected folder goes with its folder. Bottom to top, empty folders and hidden layers left out.
     var alignmentItems: [[ImageLayer]] {
-        guard canEditLayers, let document, !selectedLayerIDs.isEmpty else { return [] }
+        guard canEditLayers, !selectionHoldsLockedLayer, let document, !selectedLayerIDs.isEmpty else { return [] }
         let parents = Dictionary(uniqueKeysWithValues: document.layers.map { ($0.id, $0.parentID) })
         let visible = document.effectiveVisibleIDs
         /// The outermost selected layer or folder holding `id`, itself included.

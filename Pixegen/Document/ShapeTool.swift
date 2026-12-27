@@ -499,7 +499,7 @@ extension EditorSession {
         if shapeDraft != nil { shapeDraft = nil }
     }
 
-    /// Shift-U (and Tab): the Shape tool steps through its shapes, in the order of the tool rail's flyout.
+    /// Shift-U (and Shift-Tab): the Shape tool steps through its shapes, in the order of the tool rail's flyout.
     func toggleShapeKind() {
         cancelShape()
         let kinds = ShapeKind.allCases

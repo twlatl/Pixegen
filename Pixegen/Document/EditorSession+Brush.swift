@@ -5,7 +5,7 @@ extension EditorSession {
     var canPaint: Bool {
         let targetMask = activeLayer.flatMap { selectedMask(for: $0) }
         // A folder has no pixels of its own, so only its mask can be painted.
-        return canEditLayers && selectedLayerIDs.count == 1 && (activeLayer?.isGroup == false || isMaskSelected) && selection?.isEmpty != true
+        return canEditLayers && !selectionHoldsLockedLayer && selectedLayerIDs.count == 1 && (activeLayer?.isGroup == false || isMaskSelected) && selection?.isEmpty != true
             && activeLayerID.map { document?.effectiveVisibleIDs.contains($0) == true } == true
             && (!isMaskSelected || targetMask?.isEnabled == true)
             && (isMaskSelected || activeLayer?.adjustment == nil)
@@ -15,6 +15,7 @@ extension EditorSession {
     var paintRefusal: String? {
         guard canEditLayers, let layer = activeLayer, !canPaint else { return nil }
         if selectedLayerIDs.count > 1 { return "Several layers are selected. Select just one to paint on it." }
+        if isLocked(layer.id) { return Self.lockedMessage(layer.name) }
         if layer.isGroup, !isMaskSelected {
             return "“\(layer.name)” is a folder, which has no pixels of its own. Paint on a layer inside it, or on the folder’s mask."
         }

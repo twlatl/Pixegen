@@ -5,7 +5,7 @@ struct ImageLayer: Identifiable, Equatable {
     static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.id == rhs.id && lhs.name == rhs.name && lhs.isVisible == rhs.isVisible && lhs.transform == rhs.transform
             && lhs.asset?.image === rhs.asset?.image && lhs.parentID == rhs.parentID && lhs.isGroup == rhs.isGroup && lhs.opacity == rhs.opacity && lhs.blendMode == rhs.blendMode && lhs.mask == rhs.mask && lhs.maskSourceID == rhs.maskSourceID && lhs.adjustment == rhs.adjustment && lhs.shape == rhs.shape && lhs.text == rhs.text && lhs.effects == rhs.effects
-            && lhs.gifAnimation == rhs.gifAnimation && lhs.rawPhoto == rhs.rawPhoto
+            && lhs.gifAnimation == rhs.gifAnimation && lhs.rawPhoto == rhs.rawPhoto && lhs.isLocked == rhs.isLocked
     }
     let id: UUID
     var asset: ImportedImage?
@@ -13,6 +13,8 @@ struct ImageLayer: Identifiable, Equatable {
     var origin: CGPoint { transform.origin }
     var name: String
     var isVisible = true
+    /// Set by the Layers panel's lock; see `LayerLock.swift`.
+    var isLocked = false
     var parentID: UUID?
     var isGroup = false
     var opacity: Double = 1
@@ -45,7 +47,7 @@ struct ImageLayer: Identifiable, Equatable {
         self.name = name
     }
 
-    init(id: UUID, asset: ImportedImage?, name: String, isVisible: Bool, transform: LayerTransform, parentID: UUID? = nil, isGroup: Bool = false, opacity: Double = 1, blendMode: LayerBlendMode = .normal, mask: LayerMask? = nil, maskSourceID: UUID? = nil, adjustment: LayerAdjustment? = nil, shape: LayerShape? = nil, effects: LayerEffects? = nil, text: LayerText? = nil, gifAnimation: GIFAnimation? = nil) {
+    init(id: UUID, asset: ImportedImage?, name: String, isVisible: Bool, transform: LayerTransform, parentID: UUID? = nil, isGroup: Bool = false, opacity: Double = 1, blendMode: LayerBlendMode = .normal, mask: LayerMask? = nil, maskSourceID: UUID? = nil, adjustment: LayerAdjustment? = nil, shape: LayerShape? = nil, effects: LayerEffects? = nil, text: LayerText? = nil, gifAnimation: GIFAnimation? = nil, isLocked: Bool = false) {
         self.id = id
         self.asset = asset
         self.name = name
@@ -57,6 +59,7 @@ struct ImageLayer: Identifiable, Equatable {
         self.blendMode = blendMode
         self.mask = mask
         self.gifAnimation = gifAnimation
+        self.isLocked = isLocked
         self.maskSourceID = maskSourceID
         self.adjustment = adjustment
         self.shape = shape
@@ -135,7 +138,7 @@ enum NavigationTool: String, CaseIterable {
         case .move: "Move / Transform (V)"
         case .marquee: "Marquee (M)"
         case .lasso: "Lasso (L)"
-        case .wand: "Magic (W) · Tab switches Wand and Object"
+        case .wand: "Magic (W) · Shift-Tab switches Wand and Object"
         case .crop: "Crop (C)"
         case .slice: "Slice (K) · Export for Web (⌘E)"
         case .brush: "Brush (B) · Eraser (E)"
@@ -166,8 +169,8 @@ private struct GIFLayerTimelineState {
 
 @Observable
 final class EditorSession {
-    var skipsInitialClipboardCanvasSize = false
     var document: CanvasDocument?
+    @ObservationIgnored private var editMovesLockedLayers = false
     /// Runtime animation data keyed by the imported layer, so switching layers restores that GIF's timeline.
     private var gifTimelinesByLayerID: [UUID: GIFLayerTimelineState] = [:]
     private func gifTimeline(for layer: ImageLayer) -> GIFLayerTimelineState? {
@@ -374,7 +377,7 @@ final class EditorSession {
     func symbol(for tool: NavigationTool) -> String {
         tool == .brush && brushMode == .erase ? "eraser" : tool.symbol
     }
-    /// The Magic tool's two modes: Wand selects by color, Object traces the object under the pointer (Tab).
+    /// The Magic tool's two modes: Wand selects by color, Object traces the object under the pointer (Shift-Tab).
     var wandMode: WandMode = .wand
     /// Clone Stamp: the source Option-click set (document pixels), its options, and — once a
     /// stroke has started — the offset from brush to source that aligned strokes keep.
@@ -567,7 +570,7 @@ final class EditorSession {
     @ObservationIgnored var warpStroke: WarpStroke? { didSet { resumeFileRequests() } }
 
     var canTransform: Bool {
-        guard canEditLayers else { return false }
+        guard canEditLayers, !selectionHoldsLockedLayer else { return false }
         // Several selected layers, or a folder's contents, transform together.
         if transformsAsGroup { return !groupTransformMembers.isEmpty }
         return activeLayer?.asset != nil && activeLayer?.isGroup == false && activeLayerID.map { document?.effectiveVisibleIDs.contains($0) == true } == true
@@ -634,7 +637,7 @@ final class EditorSession {
             }
         }
     }
-    /// Tab steps the current tool through its own modes — the setting sitting at the left of its tool bar. Tools
+    /// Shift-Tab steps the current tool through its own modes — the setting sitting at the left of its tool bar. Tools
     /// without modes (Move, Crop, Type, Eyedropper, Hand, Zoom) ignore it.
     func cycleToolMode() {
         guard !isProjectBusy, brushStroke == nil, warpStroke == nil else { return }
@@ -867,11 +870,20 @@ final class EditorSession {
     }
 
     /// Nestable transaction boundary; future tools can group a complete gesture.
-    func beginEdit(_ name: String) {
+    /// `movesLockedLayers`: the edit resizes, crops, turns or flips the whole canvas, which carries locked layers along.
+    func beginEdit(_ name: String, movesLockedLayers: Bool = false) {
+        if history.pendingDocument == nil { editMovesLockedLayers = movesLockedLayers }
         history.begin(name, document: document, selection: activeLayerID)
     }
 
     func endEdit() {
+        // Every edit ends here, so no tool can change a locked layer: one that did is taken back whole.
+        if !editMovesLockedLayers, let before = history.endingSnapshot, let old = before.document,
+           let broken = document?.brokenLock(since: old) {
+            document = old
+            activeLayerID = before.activeLayerID
+            brushError = Self.lockedMessage(broken.name)
+        }
         history.end(document: document, selection: activeLayerID)
         gifTimelinesByLayerID = gifTimelinesByLayerID.filter { $0.value.source != nil }
     }
@@ -926,6 +938,7 @@ final class EditorSession {
 
     func deleteLayer(_ id: UUID) {
         guard canEditLayers, document?.layers.contains(where: { $0.id == id }) == true else { return }
+        guard !holdsLockedLayer([id]) else { NSSound.beep(); return }
         guard !deleteWithLiveMaskChoice(id) else { return }
         finishDeletingLayer(id, baked: [:])
     }
@@ -941,6 +954,7 @@ final class EditorSession {
         // Captured first: deleting moves the active layer, which resets the selection.
         let ids = document.layers.map(\.id).filter(selectedLayerIDs.contains)
         guard ids.count > 1 else { deleteActiveLayer(); return }
+        guard !holdsLockedLayer(Set(ids)) else { NSSound.beep(); return }
         guard !deleteWithLiveMaskChoice(ids) else { return }
         finishDeletingLayers(ids, baked: [:])
     }

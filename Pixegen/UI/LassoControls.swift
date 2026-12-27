@@ -26,7 +26,7 @@ struct LassoControls: View {
                             ForEach(WandMode.allCases, id: \.self) { Text($0.rawValue).tag($0) }
                         }
                         .pickerStyle(.segmented).labelsHidden().fixedSize()
-                        .help("Press Tab to switch between Wand and Object")
+                        .help("Press Shift-Tab to switch between Wand and Object")
                     }
                     if session.tool == .lasso {
                         Picker("Lasso", selection: Binding(get: { session.lassoKind }, set: { kind in
