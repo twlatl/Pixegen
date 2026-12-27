@@ -14,7 +14,7 @@ struct ShapeControls: View {
             }
             .menuStyle(.borderlessButton).fixedSize()
             .accessibilityLabel("Shape: \(session.shapeKind.rawValue)")
-            .help("Shift-U (or Tab) steps through the shapes")
+            .help("Shift-U (or Shift-Tab) steps through the shapes")
             Picker("Mode", selection: Binding(get: { session.shapeMode }, set: { mode in
                 session.cancelShape()
                 session.shapeMode = mode

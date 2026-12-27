@@ -233,7 +233,7 @@ struct LayerEffectSelection: Equatable {
 }
 
 extension EditorSession {
-    var canEditEffects: Bool { canEditLayers && activeLayer?.isGroup == false && activeLayer?.asset != nil }
+    var canEditEffects: Bool { canEditLayers && !selectionHoldsLockedLayer && activeLayer?.isGroup == false && activeLayer?.asset != nil }
     var activeEffects: LayerEffects { activeLayer?.effects ?? LayerEffects() }
     var editingEffects: LayerEffects {
         document?.layers.first(where: { $0.id == effectsEditing?.layerID })?.effects ?? LayerEffects()

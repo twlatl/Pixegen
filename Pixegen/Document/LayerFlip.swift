@@ -58,7 +58,7 @@ extension EditorSession {
         guard canEditLayers, let document else { return }
         let axis = horizontally ? document.size.width / 2 : document.size.height / 2
         finishOpacityEdit()
-        beginEdit(horizontally ? "Flip Canvas Horizontal" : "Flip Canvas Vertical")
+        beginEdit(horizontally ? "Flip Canvas Horizontal" : "Flip Canvas Vertical", movesLockedLayers: true)
         for index in document.layers.indices {
             let layer = document.layers[index]
             self.document?.layers[index].transform = layer.transform.mirrored(horizontally: horizontally, across: axis)

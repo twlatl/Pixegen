@@ -236,7 +236,7 @@ extension CommandPaletteEntry {
                                 perform: { [weak session] in
                                     guard let session else { return }
                                     session.selectTool(tool)
-                                    // Only once the tool is in hand, as its own Tab or key would switch it.
+                                    // Only once the tool is in hand, as its own Shift-Tab or key would switch it.
                                     if session.tool == tool { setup?(session) }
                                 })
         }

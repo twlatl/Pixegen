@@ -50,6 +50,7 @@ struct NativeLayerList: NSViewRepresentable {
         var rows: [ImageLayer] = []
         private var rowDetails: [UUID: LayerHierarchy.Entry] = [:]
         private var oldCollapsed: Set<UUID> = []
+        private var oldLocked: Set<UUID> = []
         private var editingEnabled = false
         private var synchronizing = false
         private var activeLayerID: UUID?
@@ -66,6 +67,10 @@ struct NativeLayerList: NSViewRepresentable {
             rowDetails = Dictionary(uniqueKeysWithValues: entries.map { ($0.layer.id, $0) })
             let expansionChanged = oldCollapsed != session.collapsedGroupIDs
             oldCollapsed = session.collapsedGroupIDs
+            // A folder's lock shows on the rows inside it too, which haven't changed themselves.
+            let locked = session.document?.lockedLayerIDs ?? []
+            let locksChanged = oldLocked != locked
+            oldLocked = locked
             let enabled = session.layersLookEditable
             synchronizing = true
             defer { synchronizing = false }
@@ -79,7 +84,7 @@ struct NativeLayerList: NSViewRepresentable {
                 // Selection never reloads cells or recreates thumbnails. A depth change can keep the very same picture
                 // (Convert to 16-Bit on an 8-bit layer), so its tag is compared too.
                 let changed = IndexSet(next.indices.filter {
-                    editableChanged || expansionChanged || (old[$0].name != next[$0].name || old[$0].isVisible != next[$0].isVisible || old[$0].size != next[$0].size || old[$0].parentID != next[$0].parentID || old[$0].isGroup != next[$0].isGroup || old[$0].asset?.image !== next[$0].asset?.image || old[$0].depthLabel != next[$0].depthLabel || (old[$0].liveText != nil) != (next[$0].liveText != nil) || old[$0].effects != next[$0].effects || old[$0].mask != next[$0].mask || old[$0].maskSourceID != next[$0].maskSourceID) || previousDetails[next[$0].id]?.depth != rowDetails[next[$0].id]?.depth || previousDetails[next[$0].id]?.visible != rowDetails[next[$0].id]?.visible
+                    editableChanged || expansionChanged || locksChanged || (old[$0].name != next[$0].name || old[$0].isVisible != next[$0].isVisible || old[$0].isLocked != next[$0].isLocked || old[$0].size != next[$0].size || old[$0].parentID != next[$0].parentID || old[$0].isGroup != next[$0].isGroup || old[$0].asset?.image !== next[$0].asset?.image || old[$0].depthLabel != next[$0].depthLabel || (old[$0].liveText != nil) != (next[$0].liveText != nil) || old[$0].effects != next[$0].effects || old[$0].mask != next[$0].mask || old[$0].maskSourceID != next[$0].maskSourceID) || previousDetails[next[$0].id]?.depth != rowDetails[next[$0].id]?.depth || previousDetails[next[$0].id]?.visible != rowDetails[next[$0].id]?.visible
                 })
                 let resized = IndexSet(next.indices.filter { (old[$0].effects?.kinds.count ?? 0) != (next[$0].effects?.kinds.count ?? 0) })
                 // Adding or removing an effect only changes how tall a row is. Left to AppKit that is animated, and
@@ -135,6 +140,12 @@ struct NativeLayerList: NSViewRepresentable {
             renameItem.target = self
             renameItem.isEnabled = validateMenuItem(renameItem)
             menu.addItem(renameItem)
+
+            let lockItem = NSMenuItem(title: rows[row].isLocked ? "Unlock Layer" : "Lock Layer", action: #selector(toggleLockAction), keyEquivalent: "")
+            lockItem.target = self
+            lockItem.representedObject = rows[row].id
+            lockItem.isEnabled = session.canEditLayers
+            menu.addItem(lockItem)
 
             // 3. Delete Layer / Delete Selected Layers
             let deleteTitle: String
@@ -365,6 +376,10 @@ struct NativeLayerList: NSViewRepresentable {
 
         @objc func toggleMaskLinkAction(_ sender: Any?) {
             if let id = session.activeLayerID { session.toggleMaskLink(id) }
+        }
+
+        @objc func toggleLockAction(_ sender: NSMenuItem) {
+            if let id = sender.representedObject as? UUID { session.toggleLayerLock(id) }
         }
 
         @objc func toggleVisibilityAction(_ sender: Any?) {
@@ -808,7 +823,12 @@ final class LayerTableView: NSTableView {
         } else if [36, 76].contains(event.keyCode), session?.transformEdit != nil {
             session?.commitTransform()
         } else if plain, event.keyCode == 48 {
-            session?.cycleToolMode()
+            if event.modifierFlags.contains(.shift) { session?.cycleToolMode() }
+            else if !event.isARepeat, let session {
+                // The list goes away with the panels, so the canvas takes the keys and the next Tab is still heard.
+                PanelVisibility.shared.hidden.toggle()
+                session.canvasFocusRequest += 1
+            }
         } else if plain, event.charactersIgnoringModifiers?.lowercased() == "x" {
             session?.swapPaletteColors()
         } else if plain, event.charactersIgnoringModifiers?.lowercased() == "d" {
@@ -851,6 +871,7 @@ private final class LayerCell: NSTableCellView, NSTextFieldDelegate {
     private var layerName = ""
     private var renaming = false
     private let eye = EyeSwipeButton()
+    private let lockButton = NSButton()
     private let effectRows = NSStackView()
     private var effectButtons: [LayerEffectRow] = []
     private let disclosure = NSButton()
@@ -913,6 +934,11 @@ private final class LayerCell: NSTableCellView, NSTextFieldDelegate {
         eye.isBordered = false
         eye.target = self
         eye.action = #selector(toggleVisibility)
+        lockButton.isBordered = false
+        lockButton.title = ""
+        lockButton.imagePosition = .imageOnly
+        lockButton.target = self
+        lockButton.action = #selector(toggleLock)
         thumbnail.imageScaling = .scaleProportionallyUpOrDown
         for button in [thumbnail, maskThumbnail] {
             button.isBordered = false
@@ -945,7 +971,7 @@ private final class LayerCell: NSTableCellView, NSTextFieldDelegate {
         nameLabel.wantsLayer = true
         dimensions.font = .systemFont(ofSize: 10)
         dimensions.textColor = .secondaryLabelColor
-        for view in [eye, disclosure, thumbnail, linkButton, maskThumbnail, disabledMaskMark, depthTag, nameLabel, dimensions] {
+        for view in [eye, disclosure, thumbnail, linkButton, maskThumbnail, disabledMaskMark, depthTag, nameLabel, dimensions, lockButton] {
             view.translatesAutoresizingMaskIntoConstraints = false
             addSubview(view)
         }
@@ -992,7 +1018,10 @@ private final class LayerCell: NSTableCellView, NSTextFieldDelegate {
             disabledMaskMark.centerXAnchor.constraint(equalTo: maskThumbnail.centerXAnchor),
             disabledMaskMark.centerYAnchor.constraint(equalTo: maskThumbnail.centerYAnchor),
             nameLabel.leadingAnchor.constraint(equalTo: maskSlot.trailingAnchor, constant: 5),
-            nameLabel.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -8),
+            nameLabel.trailingAnchor.constraint(equalTo: lockButton.leadingAnchor, constant: -4),
+            lockButton.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -8),
+            lockButton.centerYAnchor.constraint(equalTo: topAnchor, constant: 26),
+            lockButton.widthAnchor.constraint(equalToConstant: 18), lockButton.heightAnchor.constraint(equalToConstant: 24),
             nameLabel.topAnchor.constraint(equalTo: topAnchor, constant: 9),
             dimensions.leadingAnchor.constraint(equalTo: nameLabel.leadingAnchor),
             dimensions.trailingAnchor.constraint(lessThanOrEqualTo: nameLabel.trailingAnchor),
@@ -1092,6 +1121,14 @@ private final class LayerCell: NSTableCellView, NSTextFieldDelegate {
         eye.isEnabled = enabled
         eye.layerID = layer.id
         eye.session = session
+        // Filled when locked; an open one, faint, where a click would lock. A locked folder's contents show it grayed.
+        let locked = session.isLocked(layer.id)
+        let inherited = locked && !layer.isLocked
+        lockButton.image = NSImage(systemSymbolName: locked ? "lock.fill" : "lock.open", accessibilityDescription: nil)
+        lockButton.contentTintColor = layer.isLocked ? .labelColor : inherited ? .secondaryLabelColor : .tertiaryLabelColor
+        lockButton.toolTip = inherited ? "Locked by its folder" : layer.isLocked ? "Unlock layer" : "Lock layer"
+        lockButton.setAccessibilityLabel("\(layer.isLocked ? "Unlock" : "Lock") \(layer.name)")
+        lockButton.isEnabled = enabled && !inherited
         alphaValue = visible ? 1 : 0.35
     }
     private var maskThumbnailKey: ThumbnailKey?
@@ -1164,7 +1201,7 @@ private final class LayerCell: NSTableCellView, NSTextFieldDelegate {
     @objc private func toggleMaskLink() { if let layerID { session?.toggleMaskLink(layerID) } }
     /// Whether a window point lands on one of the row's buttons rather than its name.
     func isOnControl(_ windowPoint: NSPoint) -> Bool {
-        [eye, disclosure, thumbnail, linkButton, maskThumbnail].contains { !$0.isHidden && $0.bounds.contains($0.convert(windowPoint, from: nil)) }
+        [eye, disclosure, thumbnail, linkButton, maskThumbnail, lockButton].contains { !$0.isHidden && $0.bounds.contains($0.convert(windowPoint, from: nil)) }
     }
     @objc func loadMaskSelection() {
         guard let layerID else { return }
@@ -1190,6 +1227,7 @@ private final class LayerCell: NSTableCellView, NSTextFieldDelegate {
     }
     @objc private func toggleExpansion() { if let layerID { session?.toggleGroupExpansion(layerID) } }
     private var thumbnailKey: ThumbnailKey?
+    @objc private func toggleLock() { if let layerID { session?.toggleLayerLock(layerID) } }
     @objc private func toggleVisibility() { if let layerID { session?.toggleLayerVisibility(layerID) } }
     /// Adjustment layers' icons, a little smaller than a bare symbol shows in the thumbnail (roughly
     /// 15.5 pt instead of 18). Drawn into a 36 pt template image (the thumbnail's size), which the button

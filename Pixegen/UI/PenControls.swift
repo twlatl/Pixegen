@@ -14,7 +14,7 @@ struct PenControls: View {
                 ForEach(PenMode.allCases, id: \.self) { Text($0.shortName).tag($0) }
             }
             .pickerStyle(.segmented).labelsHidden().fixedSize()
-            .help("Shift-P (or Tab) steps through the Pen tools")
+            .help("Shift-P (or Shift-Tab) steps through the Pen tools")
             if session.penMode.draws {
                 Picker("Make", selection: Binding(get: { session.penOutput }, set: { output in
                     session.cancelPen()

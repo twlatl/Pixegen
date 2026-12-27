@@ -138,10 +138,14 @@ struct PixegenApp: App {
                                                                           set: { session.showsTransformControls = $0 }))
                             .configuredKeyboardShortcut("h").disabled(session.tool != .move || session.document == nil)
                         Divider()
-                        Toggle("Align", isOn: $showsAlignPanel)
-                        Toggle("Color and Swatches", isOn: $showsColorPalette)
-                        Toggle("Layers", isOn: $showsLayersPanel)
+                        Toggle("Align", isOn: panelShown($showsAlignPanel))
+                        Toggle("Color and Swatches", isOn: panelShown($showsColorPalette))
+                        Toggle("Layers", isOn: panelShown($showsLayersPanel))
+                        // Tab does the same from the canvas; as a menu key it would take Tab from text fields.
+                        Toggle("Hide All Panels", isOn: Binding(get: { PanelVisibility.shared.hidden },
+                                                                set: { PanelVisibility.shared.hidden = $0 }))
                         Button("Reset Panel Positions") {
+                            PanelVisibility.shared.hidden = false
                             paletteLayout = PaletteLayout()
                             showsAlignPanel = true
                             showsColorPalette = true
@@ -316,13 +320,15 @@ struct PixegenApp: App {
                         if let id = session.activeLayerID { session.loadMaskSelection(layerID: id) }
                     }
                         .disabled(session.activeLayer.flatMap { session.selectedMask(for: $0) } == nil || !session.canEditSelection)
-                    Divider()
                     Button("Expand…") { session.promptSelectionAmount(.expand) }
                         .disabled(!session.canModifySelection)
                     Button("Contract…") { session.promptSelectionAmount(.contract) }
                         .disabled(!session.canModifySelection)
                     Button("Feather…") { session.promptSelectionAmount(.feather) }
                         .disabled(!session.canModifySelection)
+                    Divider()
+                    Button("Convert Selection to Path") { session.convertSelectionToPath() }
+                        .disabled(!session.canConvertSelectionToPath)
                 }
                 CommandMenu("Image") {
                     Button("Curves…") { session.beginFilter(.curves) }
@@ -400,6 +406,9 @@ struct PixegenApp: App {
                         .disabled(!session.canEditLayers || session.activeLayer?.parentID == nil)
                     Button("New Blank Layer") { session.addBlankLayer() }
                         .configuredKeyboardShortcut("n", modifiers: [.command, .shift]).disabled(!session.canEditLayers)
+                    Button(session.activeLayer?.isLocked == true ? "Unlock Layer" : "Lock Layer") {
+                        if let id = session.activeLayerID { session.toggleLayerLock(id) }
+                    }.disabled(!session.canEditLayers || session.activeLayer == nil)
                     Button("Rename Layer…") { session.renamingLayerID = session.activeLayerID }
                         .disabled(!session.canEditLayers || session.activeLayer == nil)
                     Button(session.activeLayer?.isVisible == false ? "Show Layer" : "Hide Layer") {
@@ -450,6 +459,15 @@ struct PixegenApp: App {
                 }
                 }
             }
+    }
+
+    /// A panel's View menu item: off while Tab has the panels put away, and turning it on brings them back.
+    private func panelShown(_ shown: Binding<Bool>) -> Binding<Bool> {
+        Binding(get: { shown.wrappedValue && !PanelVisibility.shared.hidden },
+                set: { on in
+                    shown.wrappedValue = on
+                    if on { PanelVisibility.shared.hidden = false }
+                })
     }
 
     /// View › CMYK › Profile › Load Profile: a CMYK ICC profile picked from anywhere, kept and chosen.

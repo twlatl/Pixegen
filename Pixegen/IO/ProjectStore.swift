@@ -24,7 +24,7 @@ extension UTType {
 
 nonisolated struct ProjectManifest: Codable, Sendable {
     /// The format version new saves write.
-    static let current = 25
+    static let current = 26
     /// Every version `load` accepts. The package-header check, the manifest check and the error
     /// message all read this, so they cannot drift apart when `current` is bumped.
     static let supported = 1...ProjectManifest.current
@@ -79,6 +79,8 @@ nonisolated struct ProjectLayerRecord: Codable, Sendable {
     var text: LayerTextStyle? = nil
     /// The embedded animation and masks scoped to individual frames. Missing before version 24.
     var gif: ProjectGIFRecord? = nil
+    /// True on a locked layer or folder. Missing before version 26, and on layers that aren't locked.
+    var locked: Bool? = nil
 }
 
 nonisolated struct ProjectGIFRecord: Codable, Sendable {
@@ -431,6 +433,7 @@ actor ProjectStore {
         }
         try LayerHierarchy.validate(manifest.layers)
         try LiveMaskGraph.validate(manifest.layers)
+        if manifest.version < 26, manifest.layers.contains(where: { $0.locked != nil }) { throw ProjectError.invalid }
         if manifest.version < 5, manifest.layers.contains(where: { $0.maskSourceID != nil }) { throw ProjectError.invalid }
         if manifest.version == 1, manifest.layers.contains(where: { $0.parentID != nil || $0.isGroup == true }) { throw ProjectError.invalid }
         var ids = Set<UUID>()

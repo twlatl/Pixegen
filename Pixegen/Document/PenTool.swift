@@ -518,7 +518,7 @@ extension EditorSession {
         penDraft = draft.knots.isEmpty ? nil : draft
     }
 
-    /// Shift-P (and Tab): the Pen tool steps through its modes, in the order of the tool rail's flyout.
+    /// Shift-P (and Shift-Tab): the Pen tool steps through its modes, in the order of the tool rail's flyout.
     func cyclePenMode() {
         cancelPen()
         let modes = PenMode.allCases

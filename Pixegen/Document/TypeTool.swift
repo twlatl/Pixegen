@@ -243,7 +243,11 @@ extension EditorSession {
         let target = newLayer ? nil : document.layers.reversed().first {
             visible.contains($0.id) && $0.liveText != nil && $0.transform.contains(point)
         }
-        if let target { selectLayer(target.id) }
+        if let target {
+            selectLayer(target.id)
+            // Refused before typing, not after, when what was typed would be lost.
+            if isLocked(target.id) { brushError = Self.lockedMessage(target.name); return }
+        }
         var style = target?.liveText?.style ?? textDefaults
         if target == nil {
             style.content = ""

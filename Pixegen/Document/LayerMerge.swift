@@ -1,10 +1,15 @@
 import AppKit
 
 extension EditorSession {
+    /// Merging rewrites every layer it takes in, so a locked one among them rules it out.
+    private func mergePlan() -> (ids: [UUID], removed: Set<UUID>, name: String, parent: UUID?, anchor: UUID, action: String)? {
+        guard let plan = unlockedMergePlan(), !holdsLockedLayer(plan.removed) else { return nil }
+        return plan
+    }
     /// What ⌥⌘E merges, in stacking order, and where the result goes; nil when there is nothing to merge.
     /// One layer merges with the layer beneath it in the same folder; several selected layers merge together
     /// (with anything their folders hold); a folder merges its contents, and the folder goes.
-    private func mergePlan() -> (ids: [UUID], removed: Set<UUID>, name: String, parent: UUID?, anchor: UUID, action: String)? {
+    private func unlockedMergePlan() -> (ids: [UUID], removed: Set<UUID>, name: String, parent: UUID?, anchor: UUID, action: String)? {
         guard canEditLayers, let document, let active = activeLayer else { return nil }
         let layers = document.layers
         if selectedLayerIDs.count > 1 {

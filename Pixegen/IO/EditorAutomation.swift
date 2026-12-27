@@ -319,6 +319,7 @@ final class EditorAutomation {
                 guard !target.isGroup, !document.layers.contains(where: { $0.maskSourceID == id }) else {
                     throw Failure("Delete groups and live mask sources in the editor to review their dependent layers.")
                 }
+                guard !session.holdsLockedLayer([id]) else { throw Failure(EditorSession.lockedMessage(target.name)) }
                 session.deleteLayer(id)
             case "duplicate_layer": session.duplicateLayers([id])
             default:
@@ -474,6 +475,13 @@ final class EditorAutomation {
             guard t.isValid else { throw Failure("Invalid layer transform.") }
             updated.transform = t
         }
+        if let locked = args["locked"] as? Bool { updated.isLocked = locked }
+        // Refused here so the caller hears why; `endEdit` would only take the change back.
+        var next = session.document
+        next?.layers[index] = updated
+        if let current = session.document, let broken = next?.brokenLock(since: current) {
+            throw Failure(EditorSession.lockedMessage(broken.name))
+        }
         session.beginEdit("Edit Layer")
         session.document?.layers[index] = updated
         session.endEdit()
@@ -493,7 +501,7 @@ final class EditorAutomation {
     private func layer(_ layer: ImageLayer) -> [String: Any] {
         let t = layer.transform
         return ["id": layer.id.uuidString, "name": layer.name,
-                "parent_id": layer.parentID?.uuidString as Any? ?? NSNull(), "visible": layer.isVisible,
+                "parent_id": layer.parentID?.uuidString as Any? ?? NSNull(), "visible": layer.isVisible, "locked": layer.isLocked,
                 "kind": layer.isGroup ? "group" : layer.adjustment != nil ? "adjustment" : layer.gifAnimation != nil ? "gif" : layer.text != nil ? "text" : layer.shape != nil ? "shape" : "pixel",
                 "opacity": layer.opacity, "blend_mode": layer.blendMode.rawValue, "has_mask": layer.mask != nil,
                 "transform": ["x": t.origin.x, "y": t.origin.y, "width": t.size.width, "height": t.size.height,

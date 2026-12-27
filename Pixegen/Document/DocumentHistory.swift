@@ -31,6 +31,10 @@ final class DocumentHistory {
         savedRevision = revision
     }
 
+    /// The document as it was when the edit now open began.
+    var pendingDocument: CanvasDocument? { depth > 0 ? pending?.document : nil }
+    /// The snapshot the next `end` closes: nil while an outer edit stays open.
+    var endingSnapshot: Snapshot? { depth == 1 ? pending : nil }
     var canUndo: Bool { depth == 0 && !past.isEmpty }
     var canRedo: Bool { depth == 0 && !future.isEmpty }
     var undoName: String { past.last?.name ?? "" }

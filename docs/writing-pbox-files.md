@@ -62,6 +62,7 @@ A minimal manifest with one full-canvas image layer:
 - `transform` places the layer in document pixels: `origin` is its top-left corner, `size` its width and height, `rotation` is in degrees, clockwise. The image is stretched to `size`, so a layer can be smaller than the canvas (a cut-out placed with `origin`) or scaled.
 - `sampling` is `"High quality"`, `"Smooth"` or `"Nearest"`.
 - `opacity` runs from 0 to 1.
+- A layer with `"locked": true` was locked by the person: leave it as it is. (The field needs `"version": 26`; keep whatever version a saved project already declares.)
 
 ## Rules that matter
 

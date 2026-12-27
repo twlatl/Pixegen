@@ -66,7 +66,7 @@ nonisolated struct SelectionClip: @unchecked Sendable {
 }
 
 /// The Magic tool's modes: Wand selects pixels of a similar color, Object traces the outline of
-/// whatever the click lands on. Tab switches between them, as with the Brush's Paint and Erase.
+/// whatever the click lands on. Shift-Tab switches between them, as with the Brush's Paint and Erase.
 nonisolated enum WandMode: String, CaseIterable, Sendable {
     case wand = "Wand"
     case object = "Object"

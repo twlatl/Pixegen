@@ -15,7 +15,7 @@ struct PathSelectionControls: View {
                 Text("Direct").tag(PathSelectionMode.direct)
             }
             .pickerStyle(.segmented).labelsHidden().fixedSize()
-            .help("Shift-A (or Tab) switches between Path Selection and Direct Selection")
+            .help("Shift-A (or Shift-Tab) switches between Path Selection and Direct Selection")
             if session.pathTextLayer != nil, session.pathLayer == nil {
                 if session.pathSelectionMode == .direct {
                     Button("Delete Points") { session.deleteSelectedPathKnots() }

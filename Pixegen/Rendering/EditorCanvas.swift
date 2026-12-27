@@ -2775,7 +2775,10 @@ final class CanvasView: NSView {
            event.modifierFlags.intersection([.command, .control, .option]).isEmpty {
             session.deleteKeyPressed()
         } else if event.keyCode == 48, session.textDraft == nil, event.modifierFlags.intersection([.command, .control, .option, .shift]).isEmpty {
-            // Tab switches the current tool's mode (Rectangle/Ellipse, Paint/Erase, and so on).
+            // Tab puts every panel away, and brings them back.
+            if !event.isARepeat { PanelVisibility.shared.hidden.toggle() }
+        } else if event.keyCode == 48, session.textDraft == nil, event.modifierFlags.intersection([.command, .control, .option, .shift]) == .shift {
+            // Shift-Tab switches the current tool's mode (Rectangle/Ellipse, Paint/Erase, and so on).
             session.cycleToolMode()
             refreshLassoCursor()
             updateBrushCursor()
@@ -3206,6 +3209,7 @@ final class CanvasView: NSView {
         else { duplicatesTransformOnDrag = false }
         // A value the Move bar's fields were still changing is applied first: this drag is an edit of its own.
         if session.transformEdit?.fromFields == true { session.commitTransform() }
+        if session.transformEdit == nil, session.selectionHoldsLockedLayer, case .move = mode { NSSound.beep() }
         if session.transformEdit == nil { session.beginTransform(persistent: false) }
         // Cmd-dragging a handle distorts, as in Photoshop; once distorted, handles keep distorting.
         if case .resize(let index) = mode, modifiers.contains(.command) || session.transformEdit?.corners != nil {

@@ -212,6 +212,8 @@ extension EditorSession {
             if !extend { selectedPathKnots = [] }
             return
         }
+        // A locked shape can be picked, not dragged.
+        if let layer = activeLayer, isLocked(layer.id), !extend { NSSound.beep(); return }
         if case .shape(let id) = hit, extend {
             toggleShapeSelection(id)
             return
