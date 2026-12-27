@@ -36,7 +36,7 @@ struct TypeControls: View {
                         case .keep: session.keepFontPreview()
                         }
                     })
-                        .frame(width: 210).help("Font face, including bold and italic variants")
+                        .frame(width: 210).help("Font, with each family's weights and italics in its submenu")
                     TextField("Size", value: number(\.fontSize), format: .number).frame(width: 52)
                         .unitSuffix("px", scrubValue: value(\.fontSize), sensitivity: 1, range: 1...2000, step: 1)
                         .arrowSteps(value: { Double(session.currentTextStyle.fontSize) },
@@ -109,17 +109,20 @@ private struct TypeFontPicker: NSViewRepresentable {
 
     func makeNSView(context: Context) -> NSPopUpButton {
         let button = FixedWidthPopUpButton(frame: .zero, pullsDown: false)
-        if !fontName.isEmpty { button.addItem(withTitle: fontName) }
+        // The menu needs an item to open at all; the families replace it when it first does.
+        button.addItem(withTitle: fontName)
+        // The closed control names a face, which may sit in a submenu where a pop-up button can't select it.
+        let cell = button.cell as? NSPopUpButtonCell
+        cell?.usesItemFromMenu = false
+        cell?.altersStateOfSelectedItem = false
         button.borderShape = .capsule
         // A long font name is cut off at its end rather than widening the control or scrolling its start away.
         button.cell?.lineBreakMode = .byTruncatingTail
         button.cell?.usesSingleLineMode = true
         button.cell?.alignment = .left
         button.setAccessibilityLabel("Font")
-        button.target = context.coordinator
-        button.action = #selector(Coordinator.choose(_:))
         button.menu?.delegate = context.coordinator
-        Coordinator.prepareStyledNames()
+        Coordinator.prepareFonts()
         context.coordinator.button = button
         return button
     }
@@ -129,31 +132,20 @@ private struct TypeFontPicker: NSViewRepresentable {
         context.coordinator.preview = preview
         button.isEnabled = isEnabled
         guard !context.coordinator.tracking else { return }
-        if fontName.isEmpty { Self.showMultiple(in: button); return }
-        Self.hideMultiple(in: button)
-        guard button.titleOfSelectedItem != fontName else { return }
-        if button.item(withTitle: fontName) == nil { button.addItem(withTitle: fontName) }
-        button.selectItem(withTitle: fontName)
+        context.coordinator.show(fontName)
     }
 
     /// Selected letters in more than one face: the menu says so with an item of its own at the top, which isn't a font.
     private static let multiple = "(Multiple)"
     private static func isMultiple(_ item: NSMenuItem?) -> Bool { item?.representedObject as? String == multiple }
-    static func showMultiple(in button: NSPopUpButton) {
-        if !isMultiple(button.item(at: 0)) {
-            let item = NSMenuItem(title: multiple, action: nil, keyEquivalent: "")
-            item.representedObject = multiple
-            button.menu?.insertItem(item, at: 0)
-        }
-        if button.indexOfSelectedItem != 0 { button.selectItem(at: 0) }
-    }
-    static func hideMultiple(in button: NSPopUpButton) {
-        if isMultiple(button.item(at: 0)) { button.removeItem(at: 0) }
-    }
 
     static func dismantleNSView(_ button: NSPopUpButton, coordinator: Coordinator) {
         button.menu?.delegate = nil
-        button.target = nil
+        for item in button.itemArray {
+            item.target = nil
+            item.submenu?.delegate = nil
+            item.submenu?.items.forEach { $0.target = nil }
+        }
     }
 
     /// The font list holds names of every length; the control keeps whatever width it is given, so choosing a long
@@ -175,71 +167,167 @@ private struct TypeFontPicker: NSViewRepresentable {
 
         init(fontName: Binding<String>, preview: @escaping (PreviewStep) -> Void) { self.fontName = fontName; self.preview = preview }
 
-        /// Each face's name set in that face, made once for the app. Building them all takes about half a second, so
-        /// `prepareStyledNames` does it in the background when the Type bar first appears, ahead of the menu opening.
-        /// Faces that can't draw their own name (symbol fonts) keep the menu's font, so the name stays readable; they're
-        /// stored as an empty string.
-        @MainActor private static var styledNames: [String: NSAttributedString] = [:]
+        /// Each face, loaded once for the app. Loading them all takes about half a second, so `prepareFonts` does it
+        /// in the background when the Type bar first appears, ahead of the menu opening. Faces that can't draw their own
+        /// name (symbol fonts) keep the menu's font, so the name stays readable; they're stored as nil.
+        @MainActor private static var fonts: [String: NSFont?] = [:]
         @MainActor private static var preparing = false
-        @MainActor static func styledName(_ name: String) -> NSAttributedString? {
-            if styledNames[name] == nil { styledNames[name] = makeStyledName(name) }
-            let styled = styledNames[name]!
-            return styled.length == 0 ? nil : styled
+        @MainActor static func styled(_ title: String, in face: String) -> NSAttributedString? {
+            if fonts[face] == nil { fonts.updateValue(makeFont(face), forKey: face) }
+            guard let font = fonts[face] ?? nil else { return nil }
+            return NSAttributedString(string: title, attributes: [.font: font])
         }
-        @MainActor static func prepareStyledNames() {
-            guard !preparing, styledNames.isEmpty else { return }
+        @MainActor static func prepareFonts() {
+            guard !preparing, fonts.isEmpty else { return }
             preparing = true
             let names = NSFontManager.shared.availableFonts
             Task.detached(priority: .utility) {
-                let made = Made(names: Dictionary(uniqueKeysWithValues: names.map { ($0, makeStyledName($0)) }))
-                await MainActor.run { styledNames.merge(made.names) { current, _ in current } }
+                let made = Made(fonts: Dictionary(names.map { ($0, makeFont($0)) }, uniquingKeysWith: { first, _ in first }))
+                await MainActor.run { fonts.merge(made.fonts) { current, _ in current } }
             }
         }
-        /// Finished strings, never changed after they're made, handed over to the main thread.
-        private struct Made: @unchecked Sendable { let names: [String: NSAttributedString] }
-        nonisolated private static func makeStyledName(_ name: String) -> NSAttributedString {
-            guard let font = NSFont(name: name, size: NSFont.systemFontSize),
-                  name.unicodeScalars.filter({ $0.properties.isAlphabetic }).allSatisfy({ font.coveredCharacterSet.contains($0) })
-            else { return NSAttributedString() }
-            return NSAttributedString(string: name, attributes: [.font: font])
+        /// Fonts are immutable, so they're safe to hand over to the main thread.
+        private struct Made: @unchecked Sendable { let fonts: [String: NSFont?] }
+        nonisolated private static func makeFont(_ face: String) -> NSFont? {
+            guard let font = NSFont(name: face, size: NSFont.systemFontSize),
+                  face.unicodeScalars.filter({ $0.properties.isAlphabetic }).allSatisfy({ font.coveredCharacterSet.contains($0) })
+            else { return nil }
+            return font
+        }
+
+        /// Names `face` on the closed control, and checks it in the menu along with its family.
+        func show(_ face: String) {
+            guard let button, let menu = button.menu else { return }
+            let multiple = face.isEmpty
+            if multiple != TypeFontPicker.isMultiple(menu.items.first) {
+                if multiple {
+                    let item = NSMenuItem(title: TypeFontPicker.multiple, action: nil, keyEquivalent: "")
+                    item.representedObject = TypeFontPicker.multiple
+                    menu.insertItem(item, at: 0)
+                } else {
+                    menu.removeItem(at: 0)
+                }
+            }
+            var selected = multiple ? menu.items.first : nil
+            for item in menu.items where !TypeFontPicker.isMultiple(item) {
+                var holds = item.representedObject as? String == face
+                for member in item.submenu?.items ?? [] {
+                    let chosen = member.representedObject as? String == face
+                    member.state = chosen ? .on : .off
+                    holds = holds || chosen
+                }
+                item.state = holds ? .on : .off
+                if holds { selected = item }
+            }
+            // The menu opens with the selected item over the control.
+            button.select(selected)
+            let title = multiple ? TypeFontPicker.multiple : face
+            let shown = NSMenuItem(title: title, action: nil, keyEquivalent: "")
+            if !multiple { shown.attributedTitle = Self.styled(title, in: face) }
+            (button.cell as? NSPopUpButtonCell)?.menuItem = shown
+            button.setAccessibilityValue(title)
+            button.needsDisplay = true
+        }
+
+        private func item(_ title: String, face: String) -> NSMenuItem {
+            let item = NSMenuItem(title: title, action: #selector(choose(_:)), keyEquivalent: "")
+            item.target = self
+            item.representedObject = face
+            item.attributedTitle = Self.styled(title, in: face)
+            return item
         }
 
         func menuNeedsUpdate(_ menu: NSMenu) {
-            guard !loaded, let button else { return }
+            guard menu === button?.menu else { return }
             let selected = fontName.wrappedValue
-            var names = NSFontManager.shared.availableFonts
-            if !selected.isEmpty, !names.contains(selected) { names.append(selected) }
-            names.sort()
-            button.removeAllItems()
-            button.addItems(withTitles: names)
-            for item in button.itemArray { item.attributedTitle = Self.styledName(item.title) }
-            if selected.isEmpty { TypeFontPicker.showMultiple(in: button) } else { button.selectItem(withTitle: selected) }
-            loaded = true
+            if !loaded {
+                var families = FontFamily.installed()
+                // A face the text uses but this Mac doesn't list, such as a missing one, still has its place.
+                if !selected.isEmpty, !families.contains(where: { $0.faces.contains { $0.name == selected } }) {
+                    families.append(FontFamily(name: selected, faces: [.init(name: selected, style: "", weight: 5, italic: false)]))
+                    families.sort { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+                }
+                menu.removeAllItems()
+                for family in families {
+                    let parent = item(family.name, face: family.regular.name)
+                    if family.faces.count > 1 {
+                        // The family only opens its faces; its own face is what pointing at it previews.
+                        parent.action = nil
+                        parent.target = nil
+                        let submenu = NSMenu(title: family.name)
+                        submenu.delegate = self
+                        for face in family.faces { submenu.addItem(item(face.style, face: face.name)) }
+                        parent.submenu = submenu
+                    }
+                    menu.addItem(parent)
+                }
+                loaded = true
+            }
+            show(selected)
         }
 
-        func menuWillOpen(_ menu: NSMenu) { tracking = true }
+        // Submenus report these too; only the whole menu opening and closing counts.
+        func menuWillOpen(_ menu: NSMenu) { if menu === button?.menu { tracking = true } }
         func menuDidClose(_ menu: NSMenu) {
+            guard menu === button?.menu else { return }
             tracking = false
             // A choice may be reported just after the menu closes: put the text back only if none came.
             DispatchQueue.main.async { [weak self] in
                 guard let self else { return }
                 if !self.chose { self.preview(.revert) }
                 self.chose = false
+                self.show(self.fontName.wrappedValue)
             }
         }
         /// Only a face previews. Nothing highlighted (the pointer off the list, or the menu closing on a click) leaves the
         /// last face showing: reverting there flashed the old face just before the chosen one landed.
         func menu(_ menu: NSMenu, willHighlight item: NSMenuItem?) {
-            if let item, !TypeFontPicker.isMultiple(item) { preview(.show(item.title)) }
+            if let item, !TypeFontPicker.isMultiple(item), let face = item.representedObject as? String {
+                preview(.show(face))
+            }
         }
 
-        @objc func choose(_ button: NSPopUpButton) {
+        @objc func choose(_ item: NSMenuItem) {
             // The text already shows the face under the pointer: keep it as it is, so it doesn't flash back.
             chose = true
             preview(.keep)
-            guard !TypeFontPicker.isMultiple(button.selectedItem),
-                  let selected = button.titleOfSelectedItem, selected != fontName.wrappedValue else { return }
+            guard let selected = item.representedObject as? String, selected != fontName.wrappedValue else { return }
             fontName.wrappedValue = selected
         }
+    }
+}
+
+/// One family in the font menu, with the faces its submenu lists.
+struct FontFamily {
+    struct Face {
+        /// The PostScript name, which is what text is set in.
+        let name: String
+        let style: String
+        /// AppKit's 0...15 scale, where 5 is regular.
+        let weight: Int
+        let italic: Bool
+    }
+    let name: String
+    let faces: [Face]
+
+    /// The face that stands for the family: upright and as near regular weight as it comes.
+    var regular: Face {
+        func distance(_ face: Face) -> (Int, Int, Int) {
+            (face.italic ? 1 : 0, abs(face.weight - 5), ["Regular", "Roman", "Book"].contains(face.style) ? 0 : 1)
+        }
+        return faces.min { distance($0) < distance($1) }!
+    }
+
+    static func installed() -> [FontFamily] {
+        let manager = NSFontManager.shared
+        return manager.availableFontFamilies.compactMap { family in
+            let faces = (manager.availableMembers(ofFontFamily: family) ?? []).compactMap { member -> Face? in
+                guard member.count >= 4, let name = member[0] as? String, let style = member[1] as? String,
+                      let weight = member[2] as? Int, let traits = member[3] as? UInt else { return nil }
+                return Face(name: name, style: style, weight: weight,
+                            italic: NSFontTraitMask(rawValue: traits).contains(.italicFontMask))
+            }
+            return faces.isEmpty ? nil : FontFamily(name: manager.localizedName(forFamily: family, face: nil), faces: faces)
+        }.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
 }
