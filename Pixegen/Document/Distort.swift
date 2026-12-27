@@ -269,8 +269,39 @@ extension EditorSession {
 
     /// Moves the distortion's corners; a twisted or collapsed shape is ignored.
     func previewCorners(_ corners: [CGPoint]) {
-        guard transformEdit?.corners != nil, DistortWarp.isUsable(corners) else { return }
+        guard let edit = transformEdit, edit.corners != nil, DistortWarp.isUsable(corners) else { return }
+        if let perspective = edit.perspective {
+            // The whole shape moved: the box goes with it and the sliders still describe it. Any other change is
+            // a distortion by hand, which they don't.
+            let expected = perspective.corners(of: edit.draft)
+            let dx = corners[0].x - expected[0].x, dy = corners[0].y - expected[0].y
+            if zip(corners, expected).allSatisfy({ abs($0.x - $1.x - dx) < 0.001 && abs($0.y - $1.y - dy) < 0.001 }) {
+                transformEdit?.draft.origin.x += dx
+                transformEdit?.draft.origin.y += dy
+            } else {
+                transformEdit?.perspective = nil
+            }
+        }
         transformEdit?.corners = corners
+    }
+
+    /// The Move bar's perspective sliders. Like a dragged distortion it resamples the pixels on Apply, so the edit
+    /// waits for it. Ignored for a mask placed on its own, and once the corners have been dragged by hand.
+    func setPerspective(_ perspective: TransformPerspective) {
+        if transformEdit == nil {
+            guard !perspective.isZero else { return }
+            beginTransform()
+        }
+        guard let edit = transformEdit, !edit.mask, edit.corners == nil || edit.perspective != nil else { return }
+        if perspective.isZero {
+            transformEdit?.corners = nil
+            transformEdit?.perspective = nil
+            return
+        }
+        beginDistort()
+        guard transformEdit?.corners != nil else { return }
+        transformEdit?.perspective = perspective
+        transformEdit?.corners = perspective.corners(of: edit.draft)
     }
 
     /// Where a distortion takes `layer`: its transform under the edit and the corners that transform moves to —

@@ -98,6 +98,23 @@ nonisolated struct LayerTransform: Equatable, Codable, Sendable {
                           CGPoint(x: 0, y: 1), CGPoint(x: 0, y: 0.5)]
 }
 
+/// Keystoning set by the Move bar's sliders, each -1…1. Positive `vertical` narrows the top edge and negative the
+/// bottom; positive `horizontal` shortens the left side and negative the right.
+nonisolated struct TransformPerspective: Equatable, Sendable {
+    var vertical: CGFloat = 0
+    var horizontal: CGFloat = 0
+    var isZero: Bool { vertical == 0 && horizontal == 0 }
+    /// The unit square's corners (handle order) under this keystoning. At full strength an edge is half as long.
+    var unitCorners: [CGPoint] {
+        let top = max(0, vertical) / 4, bottom = max(0, -vertical) / 4
+        let left = max(0, horizontal) / 4, right = max(0, -horizontal) / 4
+        return [CGPoint(x: top, y: left), CGPoint(x: 1 - top, y: right),
+                CGPoint(x: 1 - bottom, y: 1 - right), CGPoint(x: bottom, y: 1 - left)]
+    }
+    /// Those corners on the document, for a box placed by `transform`.
+    func corners(of transform: LayerTransform) -> [CGPoint] { unitCorners.map(transform.point) }
+}
+
 /// Several layers transformed together: the upright box around them when the edit began (what the draft edits),
 /// and each one's transform then.
 struct TransformGroup {
@@ -114,6 +131,8 @@ struct TransformEdit {
     /// Set once a handle is Cmd-dragged: the four corners (document pixels, handle order) move
     /// freely, and Apply resamples the pixels into that shape.
     var corners: [CGPoint]? = nil
+    /// Set while `corners` come from the Move bar's perspective sliders rather than from dragged handles.
+    var perspective: TransformPerspective? = nil
     /// Set when an unlinked mask is selected: the edit places the mask alone (its `placement`).
     var mask = false
     /// Set when several layers are selected: the draft is the box around them all, and each follows it.
