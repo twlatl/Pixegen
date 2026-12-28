@@ -186,7 +186,7 @@ func validate(_ value: Any, _ schema: Schema, _ label: String) throws {
 // MARK: The app
 
 struct Options {
-    /// The Pixegen.app to use: given, or the one this program sits in, or else whichever macOS knows by its ID.
+    /// The Pixegen.app to use, when one is given; otherwise each request finds it (see `target`).
     var app: URL?
     var timeout: TimeInterval = 90
 
@@ -198,11 +198,38 @@ struct Options {
                 timeout = seconds
             }
         }
-        if app == nil {
-            let enclosing = URL(fileURLWithPath: CommandLine.arguments[0]).resolvingSymlinksInPath()
-                .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-            if enclosing.pathExtension == "app" { app = enclosing }
-        }
+    }
+
+    /// The Pixegen.app this program sits in.
+    private let enclosing: URL? = {
+        let app = URL(fileURLWithPath: CommandLine.arguments[0]).resolvingSymlinksInPath()
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        return app.pathExtension == "app" ? app : nil
+    }()
+
+    /// The app a request goes to: the one given, else the Pixegen that's running (this program's own, if it's among
+    /// them), else this program's own. Nil leaves macOS to find one by its ID. Looked up every time: this program
+    /// outlives the copy it was started from, which may since have been quit, moved or deleted.
+    func target() -> URL? {
+        if let app { return app }
+        let running = runningApps()
+        if let enclosing, running.contains(where: { $0.path == enclosing.path }) { return enclosing }
+        return running.first ?? enclosing.flatMap { FileManager.default.fileExists(atPath: $0.path) ? $0 : nil }
+    }
+}
+
+/// The bundles of this user's running Pixegens. Asked of the kernel: NSWorkspace's list only stays current in a
+/// program with a run loop.
+func runningApps() -> [URL] {
+    var pids = [pid_t](repeating: 0, count: 8192)
+    let bytes = proc_listpids(UInt32(PROC_UID_ONLY), getuid(), &pids, Int32(pids.count * MemoryLayout<pid_t>.stride))
+    return pids.prefix(max(0, Int(bytes)) / MemoryLayout<pid_t>.stride).compactMap { pid in
+        var buffer = [CChar](repeating: 0, count: 4 * Int(MAXPATHLEN))
+        guard proc_pidpath(pid, &buffer, UInt32(buffer.count)) > 0 else { return nil }
+        let executable = URL(fileURLWithPath: String(cString: buffer))
+        guard executable.lastPathComponent == "Pixegen" else { return nil }
+        let app = executable.deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        return Bundle(url: app)?.bundleIdentifier == bundleID ? app : nil
     }
 }
 
@@ -282,8 +309,9 @@ struct Editor {
         // Opened in the background: the request, then the file it brings, so the sandboxed app may read it. Two
         // opens, in that order: given together, macOS sometimes handed the app them as separate events, and the
         // file was opened as a document of its own. The app waits for the file a request names.
-        try openInApp(folder)
-        if let source { try openInApp(source) }
+        let app = options.target()
+        try openInApp(folder, app)
+        if let source { try openInApp(source, app) }
 
         let response = folder.appendingPathComponent("response.json")
         let until = Date().addingTimeInterval(options.timeout)
@@ -315,10 +343,10 @@ struct Editor {
 }
 
 extension Editor {
-    func openInApp(_ url: URL) throws {
+    func openInApp(_ url: URL, _ app: URL?) throws {
         let opener = Process()
         opener.executableURL = URL(fileURLWithPath: "/usr/bin/open")
-        opener.arguments = ["-g"] + (options.app.map { ["-a", $0.path] } ?? ["-b", bundleID]) + [url.path]
+        opener.arguments = ["-g"] + (app.map { ["-a", $0.path] } ?? ["-b", bundleID]) + [url.path]
         let errors = Pipe()
         opener.standardError = errors
         opener.standardOutput = FileHandle.nullDevice
