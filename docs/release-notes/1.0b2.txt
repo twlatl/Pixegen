@@ -1,0 +1,9 @@
+Lock a layer or folder so it can't be painted, moved, filtered, merged or deleted
+Convert a selection to an editable path (Select › Convert Selection to Path)
+Perspective sliders in the transform bar, plus up and down arrows for position, size, scale and angle
+The font menu now lists each family once, with its weights and italics in a submenu
+Tab hides and shows the tool rail, floating panels and Navigator
+Shift-Tab now cycles the current tool's mode (previously Tab)
+New Canvas can take its size from the clipboard at launch, from copied image files, and from copies made while it's open
+Fixed: AI agent connections now go to the Pixegen that's running, even if the app has since been moved or replaced
+Projects saved in 1.0b2 use a new format and can't be opened in 1.0b1
