@@ -23,7 +23,7 @@ import Testing
     }
 
     @Test func showsTheBundleVersion() {
-        #expect(AboutWindowController.versionString() == "Version 1.0b1")
+        #expect(AboutWindowController.versionString() == "Version 1.0b2")
     }
 
     @Test func opensOneFixedSizeWindowAndReusesIt() throws {
