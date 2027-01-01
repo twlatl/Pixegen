@@ -3,13 +3,22 @@
   <channel>
     <title>Pixegen</title>
     <item>
-      <title>Version 1.0b1</title>
-      <pubDate>Wed, 23 Dec 2026 13:06:17 +0000</pubDate>
-      <sparkle:version>50</sparkle:version>
-      <sparkle:shortVersionString>1.0b1</sparkle:shortVersionString>
+      <title>Version 1.0b2</title>
+      <pubDate>Fri, 01 Jan 2027 19:16:39 +0000</pubDate>
+      <sparkle:version>51</sparkle:version>
+      <sparkle:shortVersionString>1.0b2</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
-      <link>https://github.com/twlatl/Pixegen/releases/tag/v1.0b1</link>
-      <enclosure url="https://github.com/twlatl/Pixegen/releases/download/v1.0b1/Pixegen.dmg" sparkle:edSignature="nrsPwSOojW5mk4SMCl2FCA9GJy9Rk13XzUTAe2gxmrPouhZQce6GwaMXn74c4tGqjuCnpO7om4efnIj3swKpBQ==" length="9888058" type="application/octet-stream"/>
+      <link>https://github.com/twlatl/Pixegen/releases/tag/v1.0b2</link>
+      <changes><![CDATA[Lock a layer or folder so it can't be painted, moved, filtered, merged or deleted
+Convert a selection to an editable path (Select › Convert Selection to Path)
+Perspective sliders in the transform bar, plus up and down arrows for position, size, scale and angle
+The font menu now lists each family once, with its weights and italics in a submenu
+Tab hides and shows the tool rail, floating panels and Navigator
+Shift-Tab now cycles the current tool's mode (previously Tab)
+New Canvas can take its size from the clipboard at launch, from copied image files, and from copies made while it's open
+Fixed: AI agent connections now go to the Pixegen that's running, even if the app has since been moved or replaced
+Projects saved in 1.0b2 use a new format and can't be opened in 1.0b1]]></changes>
+      <enclosure url="https://github.com/twlatl/Pixegen/releases/download/v1.0b2/Pixegen.dmg" sparkle:edSignature="Wd1yn61YLeg91gpNtn1hm6NBHH2hbk6g4xuEixgtjqpTixqgmlVbuA1Z/2k2d1P50mCbCcEEy4N2WL3uapQ/DA==" length="9903768" type="application/octet-stream"/>
     </item>
   </channel>
 </rss>
