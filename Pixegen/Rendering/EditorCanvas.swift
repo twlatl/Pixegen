@@ -125,6 +125,8 @@ final class CanvasView: NSView {
     /// Volumetric Light's light being dragged on the canvas.
     private var lensFlareDrag = false
     private var volumetricDrag = false
+    /// Control-Option-drag on text being typed on a path: where it began, the space then, and layer pixels to a point.
+    private var draftSpacing: (y: CGFloat, offset: CGFloat, scale: CGFloat)?
     private var antsTimer: Timer?
     private var modifierMonitor: Any?
     private var sampleClickMonitor: Any?
@@ -2050,10 +2052,51 @@ final class CanvasView: NSView {
     override func menu(for event: NSEvent) -> NSMenu? {
         guard !session.tool.isBrushTool, !session.showsBusy, let document = session.document else { return nil }
         // Control-Option-drag spaces text off its path: not a right-click, though Control is down.
-        if session.tool == .pathSelection, event.type == .leftMouseDown, event.modifierFlags.isSuperset(of: [.control, .option]) { return nil }
+        if event.type == .leftMouseDown, spacesTextPath(event) { return nil }
         let point = convert(event.locationInWindow, from: nil)
         return CanvasContextMenu.menu(for: session, at: session.viewport.documentPoint(from: point, documentSize: document.size))
     }
+    /// Whether a press with `event` is Control-Option on a document with text on a path, in a tool that works on text.
+    private func spacesTextPath(_ event: NSEvent) -> Bool {
+        event.modifierFlags.isSuperset(of: [.control, .option]) && [.move, .type, .pathSelection].contains(session.tool)
+            && (session.textDraft?.style.path != nil || session.document?.layers.contains { $0.liveText?.style.path != nil } == true)
+    }
+
+    /// Starts a Control-Option-drag that spaces text off its path: the text being typed, or a text layer. The text box
+    /// calls this too, for a press inside it.
+    func beginSpacingDrag(with event: NSEvent) -> Bool {
+        guard spacesTextPath(event), let document = session.document else { return false }
+        if let path = session.textDraft?.style.path {
+            // How many of the layer's pixels the box shows to a point, however it is turned.
+            let size = inlineTextEditor.map { $0.convert(NSSize(width: 0, height: 1), from: nil) } ?? NSSize(width: 0, height: 1)
+            draftSpacing = (event.locationInWindow.y, path.baselineOffset, hypot(size.width, size.height))
+            return true
+        }
+        let pixel = session.viewport.documentPoint(from: convert(event.locationInWindow, from: nil), documentSize: document.size)
+        guard session.beginTextPathSpacing(at: pixel, tolerance: 5 / max(session.viewport.pointsPerPixel, 0.0001)) else { return false }
+        synchronizeDisplay()
+        return true
+    }
+
+    /// The draft's letters as far off the path as the pointer has gone up the screen. False when no such drag is on.
+    func dragDraftSpacing(with event: NSEvent) -> Bool {
+        guard let drag = draftSpacing, let path = session.textDraft?.style.path else { return false }
+        let target = (drag.offset + (event.locationInWindow.y - drag.y) * drag.scale).rounded()
+        let step = target - path.baselineOffset
+        if step != 0 {
+            session.spaceTextPath(by: step)
+            inlineTextEditor?.showSpacingCursor(step > 0 ? Self.textPathOutCursor : Self.textPathInCursor)
+        }
+        return true
+    }
+
+    func endDraftSpacing() -> Bool {
+        guard draftSpacing != nil else { return false }
+        draftSpacing = nil
+        inlineTextEditor?.showSpacingCursor(nil)
+        return true
+    }
+
     override func rightMouseDown(with event: NSEvent) {
         guard session.tool.isBrushTool, session.brushStroke == nil, session.warpStroke == nil, !spaceHeld else {
             super.rightMouseDown(with: event); return
@@ -2164,6 +2207,7 @@ final class CanvasView: NSView {
             }
             return
         }
+        if !spaceHeld, beginSpacingDrag(with: event) { return }
         if spaceHeld || session.tool == .hand {
             lastDragPoint = point
             // Held closed for the whole drag, as a crop or transform drag holds its cursor: Space repeats while it's
@@ -2229,8 +2273,7 @@ final class CanvasView: NSView {
             // Points are easy to hit at any zoom: a few screen points either way.
             session.beginPathDrag(at: session.viewport.documentPoint(from: point, documentSize: document.size),
                                   tolerance: 5 / max(session.viewport.pointsPerPixel, 0.0001),
-                                  extend: event.modifierFlags.contains(.shift),
-                                  spacing: event.modifierFlags.isSuperset(of: [.control, .option]))
+                                  extend: event.modifierFlags.contains(.shift))
             synchronizeDisplay()
         } else if session.tool == .crop {
             beginCropDrag(at: point)
@@ -2247,6 +2290,7 @@ final class CanvasView: NSView {
         }
     }
     override func mouseDragged(with event: NSEvent) {
+        if dragDraftSpacing(with: event) { return }
         guard session.document != nil else { return }
         let point = convert(event.locationInWindow, from: nil)
         if session.filterEdit?.drawingCameraRawGeometryGuide == true, session.filterEdit?.cameraRawGuideDraft != nil,
@@ -2336,6 +2380,9 @@ final class CanvasView: NSView {
         if session.pathDrag != nil || session.pathMarquee != nil, lastDragPoint == nil, let document = session.document {
             session.dragPath(to: session.viewport.documentPoint(from: point, documentSize: document.size),
                              breaksHandle: event.modifierFlags.contains(.option))
+            if session.pathDrag?.spacingScale != nil {
+                (event.deltaY > 0 ? Self.textPathInCursor : Self.textPathOutCursor).set()
+            }
             synchronizeDisplay()
             return
         }
@@ -2513,6 +2560,7 @@ final class CanvasView: NSView {
         window?.invalidateCursorRects(for: self)
     }
     override func mouseUp(with event: NSEvent) {
+        if endDraftSpacing() { return }
         if lensFlareDrag {
             lensFlareDrag = false
             FloatingPanelController.refocus(NSUserInterfaceItemIdentifier("filterPanel"))

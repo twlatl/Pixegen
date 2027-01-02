@@ -217,10 +217,8 @@ extension EditorSession {
     /// shape, adds that shape's layer to the selection (or takes it away) as in Photoshop, keeping the active one:
     /// the shape Combine, Subtract and the rest act on. A press on one of several selected shapes drags them all.
     /// `borrowed` is the Pen tool with Command held, which is Direct Selection for as long as it is.
-    /// `spacing` is Control-Option held: on text on a path, the drag moves the letters off the path.
-    func beginPathDrag(at point: CGPoint, tolerance: CGFloat, extend: Bool, borrowed: Bool = false, spacing: Bool = false) {
+    func beginPathDrag(at point: CGPoint, tolerance: CGFloat, extend: Bool, borrowed: Bool = false) {
         guard tool == .pathSelection || (borrowed && tool == .pen), canEditLayers, point.x.isFinite, point.y.isFinite else { return }
-        if spacing, !borrowed, beginTextPathSpacing(at: point, tolerance: tolerance) { return }
         let direct = borrowed || pathSelectionMode == .direct
         let found = pathHit(at: point, tolerance: tolerance, direct: direct)
         // Direct Selection drags a box from anywhere that isn't a point, a handle or an outline, the inside of a shape
@@ -293,15 +291,22 @@ extension EditorSession {
         beginEdit(!direct || drag.hit == .shape(layer.id) ? (drag.companions.isEmpty ? "Move Path" : "Move Paths") : "Edit Path")
     }
 
-    /// Starts a spacing drag when `point` is on text on a path. False when it's on none, so the press goes on as usual.
-    private func beginTextPathSpacing(at point: CGPoint, tolerance: CGFloat) -> Bool {
-        guard case .shape(let id)? = pathHit(at: point, tolerance: tolerance, direct: false),
-              let layer = document?.layers.first(where: { $0.id == id }), let text = layer.liveText, text.style.path != nil else { return false }
-        if id != activeLayerID { selectLayer(id); selectedPathKnots = [] }
-        guard !isLocked(id) else { NSSound.beep(); return true }
-        guard let path = selectedPath, path.text != nil else { return false }
-        var drag = PathDrag(layerID: id, hit: .shape(id), start: point, style: nil, transform: layer.transform,
-                            knots: path.knots, moving: [])
+    /// Control-Option-drag: moves the letters of the text on a path under `point` off its path, or failing that the
+    /// active layer's, as Control-Option-Up and Down do; `dragPath` follows the pointer up and down. False when there's
+    /// no such text, so the press goes on as usual.
+    func beginTextPathSpacing(at point: CGPoint, tolerance: CGFloat) -> Bool {
+        guard textDraft == nil, canEditLayers, point.x.isFinite, point.y.isFinite, let document else { return false }
+        let visible = document.effectiveVisibleIDs
+        let under = document.layers.reversed().first { layer in
+            guard visible.contains(layer.id), let text = layer.liveText, text.style.path != nil else { return false }
+            let letters = text.style.fontSize * layer.transform.size.height / CGFloat(max(1, text.image.height))
+            return isOnTextPath(layer, at: point, tolerance: tolerance + letters)
+        }
+        guard let layer = under ?? pathTextLayer, let text = layer.liveText else { return false }
+        if layer.id != activeLayerID { selectLayer(layer.id); selectedPathKnots = [] }
+        guard !isLocked(layer.id) else { NSSound.beep(); return true }
+        var drag = PathDrag(layerID: layer.id, hit: .shape(layer.id), start: point, style: nil, transform: layer.transform,
+                            knots: [], moving: [])
         drag.text = text.style
         drag.spacingScale = CGFloat(text.image.height) / max(1, layer.transform.size.height)
         pathDrag = drag
