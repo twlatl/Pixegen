@@ -14,6 +14,12 @@ enum CanvasContextMenu {
             guard session.activeLayerID == top.id else { return nil }
         }
         let menu = NSMenu()
+        if session.tool == .pathSelection, session.activeLayer?.liveShape != nil {
+            menu.addItem(ActionMenuItem(title: "Simplify Path", enabled: session.canSimplifyPath) {
+                session.simplifySelectedPaths()
+            })
+            menu.addItem(.separator())
+        }
         if session.activeLayer?.liveText != nil {
             menu.addItem(ActionMenuItem(title: "Convert to Outline", enabled: session.canConvertTextToOutline) {
                 session.convertTextToOutline()
