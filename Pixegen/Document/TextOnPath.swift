@@ -310,8 +310,6 @@ extension EditorSession {
         layout.path = walked
         layout.ruler = ruler
         guard walked.length > 0, ruler.length > 0 else { return layout }
-        // Where the text is anchored on the line the letters walk: as far round it as `start` is round the path.
-        let start = path.start * ruler.length / walked.length
         let string = attributedText(style)
         // One line: breaks become spaces, keeping every offset where it was.
         let content = string.string as NSString
@@ -321,15 +319,22 @@ extension EditorSession {
         string.removeAttribute(.paragraphStyle, range: NSRange(location: 0, length: string.length))
         let line = CTLineCreateWithAttributedString(string)
         let width = CGFloat(CTLineGetTypographicBounds(line, nil, nil, nil))
+        // The middle of the text stays as far round the line the letters walk as it is round the path, so moving text
+        // off a circle draws both ends in alike and it stays where it was. Alignment says where `start` is in the text.
+        let stretch = ruler.length / walked.length
+        let toMiddle: CGFloat = switch style.alignment {
+        case .left: width / 2
+        case .center: 0
+        case .right: -width / 2
+        }
         // Flipped, the text covers the same stretch of the path as it did, from the other side: walked the other
         // way, its start is where its end was.
-        let origin: CGFloat = switch (style.alignment, path.isFlipped) {
-        case (.left, false): start
-        case (.center, false): start - width / 2
-        case (.right, false): start - width
-        case (.left, true): ruler.length - start - width
-        case (.center, true): ruler.length - start - width / 2
-        case (.right, true): ruler.length - start
+        let middle = path.isFlipped ? walked.length - path.start - toMiddle : path.start + toMiddle
+        var origin = middle * stretch - width / 2
+        // On an open path, text that all fitted on it stays on it where the line off it is shorter.
+        let onPath = middle - width / 2
+        if !ruler.closed, onPath >= -0.01, onPath + width <= walked.length + 0.01, width <= ruler.length {
+            origin = min(max(origin, 0), ruler.length - width)
         }
         /// Where a letter `offset` along the text lands on the path, or nil when it falls off it.
         func along(_ offset: CGFloat, _ advance: CGFloat) -> CGFloat? {

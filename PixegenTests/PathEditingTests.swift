@@ -63,6 +63,32 @@ struct PathEditingTests {
         #expect(session.activeLayer?.liveText?.style.path?.offset == -10)
     }
 
+    @Test(arguments: [NSTextAlignment.left, .center, .right], [false, true])
+    func textMovedOffACircleStaysCenteredWhereItWas(alignment: NSTextAlignment, flipped: Bool) throws {
+        let center = CGPoint(x: 300, y: 300)
+        let circle = CGPath(ellipseIn: CGRect(x: 100, y: 100, width: 400, height: 400), transform: nil)
+        var style = LayerTextStyle()
+        style.content = "SOME TEXT ON A CIRCLE"
+        style.fontSize = 32
+        style.alignment = alignment == .left ? .left : alignment == .center ? .center : .right
+        style.path = TextPath(subpath: try #require(ShapeOutline.subpaths(of: circle).first), start: 300, flipped: flipped)
+        /// Which way from the center the middle of the text lies.
+        func heading(offset: CGFloat) -> CGFloat {
+            var moved = style
+            moved.path?.offset = offset
+            let layout = EditorSession.pathTextLayout(moved)
+            let points = [layout.glyphs.first, layout.glyphs.last].compactMap { glyph in
+                glyph.map { CGPoint.zero.applying($0.transform) }
+            }
+            let turns = points.map { atan2($0.y - moved.anchor.y - center.y, $0.x - moved.anchor.x - center.x) }
+            return turns[0] + remainder(turns[1] - turns[0], 2 * .pi) / 2
+        }
+        // Flipped, the letters stand inside the circle, so out from it is the other way.
+        for offset in [60.0, 150, -60].map({ flipped ? -$0 : $0 }) {
+            #expect(abs(remainder(heading(offset: offset) - heading(offset: 0), 2 * .pi)) < 0.06)
+        }
+    }
+
     /// The drag on whichever view is pressed, in each tool that works on text, and while typing.
     @Test(arguments: [(NavigationTool.move, false), (.type, false), (.pathSelection, false), (.type, true)])
     func controlOptionDraggingOnTheCanvasSpacesTheText(tool: NavigationTool, editing: Bool) throws {
