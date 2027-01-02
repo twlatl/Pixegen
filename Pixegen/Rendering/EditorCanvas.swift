@@ -2330,7 +2330,7 @@ final class CanvasView: NSView {
             synchronizeDisplay()
             return
         }
-        if session.pathDrag != nil, lastDragPoint == nil, let document = session.document {
+        if session.pathDrag != nil || session.pathMarquee != nil, lastDragPoint == nil, let document = session.document {
             session.dragPath(to: session.viewport.documentPoint(from: point, documentSize: document.size),
                              breaksHandle: event.modifierFlags.contains(.option))
             synchronizeDisplay()
@@ -2582,7 +2582,7 @@ final class CanvasView: NSView {
             session.finishShape()
             synchronizeDisplay()
         }
-        if session.pathDrag != nil {
+        if session.pathDrag != nil || session.pathMarquee != nil {
             session.endPathDrag()
             synchronizeDisplay()
         }

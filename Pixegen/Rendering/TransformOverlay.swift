@@ -229,6 +229,7 @@ final class TransformOverlay: NSView {
         drawLassoDraft()
         drawWorkPath()
         drawShapePath()
+        drawPathMarquee()
         drawPenDraft()
         drawSnapGuides()
         drawRulerOriginDrag()
@@ -436,6 +437,20 @@ final class TransformOverlay: NSView {
                 context.stroke(square)
             }
         }
+        context.restoreGState()
+    }
+
+    /// Direct Selection's box while it's dragged out.
+    private func drawPathMarquee() {
+        guard let marquee = session.pathMarquee, let transform = documentToView,
+              let context = NSGraphicsContext.current?.cgContext else { return }
+        let box = marquee.rect.applying(transform)
+        context.saveGState()
+        context.setLineWidth(1)
+        context.setFillColor(NSColor.systemBlue.withAlphaComponent(0.1).cgColor)
+        context.fill(box)
+        context.setStrokeColor(NSColor.systemBlue.cgColor)
+        context.stroke(box)
         context.restoreGState()
     }
 

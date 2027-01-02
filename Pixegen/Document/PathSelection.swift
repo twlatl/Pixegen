@@ -23,6 +23,16 @@ nonisolated enum PathHit: Equatable, Sendable {
     case shape(UUID)
 }
 
+/// Direct Selection's drag across empty space: a box that picks the points inside it.
+struct PathMarquee {
+    /// Where the drag began and is now, in document pixels.
+    var start: CGPoint
+    var end: CGPoint
+    /// The points Shift keeps selected besides those in the box.
+    let base: Set<PathKnot>
+    var rect: CGRect { CGRect(x: min(start.x, end.x), y: min(start.y, end.y), width: abs(end.x - start.x), height: abs(end.y - start.y)) }
+}
+
 /// A path being dragged with the Path Selection tool. Every step starts again from the layer as it was when the drag
 /// began, so nothing drifts.
 struct PathDrag {
@@ -208,7 +218,20 @@ extension EditorSession {
     func beginPathDrag(at point: CGPoint, tolerance: CGFloat, extend: Bool, borrowed: Bool = false) {
         guard tool == .pathSelection || (borrowed && tool == .pen), canEditLayers, point.x.isFinite, point.y.isFinite else { return }
         let direct = borrowed || pathSelectionMode == .direct
-        guard let hit = pathHit(at: point, tolerance: tolerance, direct: direct) else {
+        let found = pathHit(at: point, tolerance: tolerance, direct: direct)
+        // Direct Selection drags a box from anywhere that isn't a point, a handle or an outline, the inside of a shape
+        // included. Text on a path keeps its slide, and the Pen's borrowed arrow still moves shapes.
+        if direct, !borrowed, startsPathMarquee(found, at: point, tolerance: tolerance) {
+            // Inside another shape: that one's points are the ones to pick from.
+            if case .shape(let id) = found, id != activeLayerID {
+                selectLayer(id)
+                selectedPathKnots = []
+            }
+            if !extend { selectedPathKnots = [] }
+            if selectedPath != nil { pathMarquee = PathMarquee(start: point, end: point, base: selectedPathKnots) }
+            return
+        }
+        guard let hit = found else {
             if !extend { selectedPathKnots = [] }
             return
         }
@@ -266,6 +289,30 @@ extension EditorSession {
         beginEdit(!direct || drag.hit == .shape(layer.id) ? (drag.companions.isEmpty ? "Move Path" : "Move Paths") : "Edit Path")
     }
 
+    private func startsPathMarquee(_ hit: PathHit?, at point: CGPoint, tolerance: CGFloat) -> Bool {
+        guard let hit else { return true }
+        guard case .shape(let id) = hit, let layer = document?.layers.first(where: { $0.id == id }), let shape = layer.liveShape,
+              let knots = Self.pathKnots(style: shape.style, transform: layer.transform, image: shape.image) else { return false }
+        var map = layer.transform.unitToDocument
+        guard let path = ShapeOutline.path(of: knots).copy(using: &map) else { return false }
+        let width = shape.style.kind == .line ? shape.style.lineWidth ?? 0 : shape.style.stroke?.width ?? 0
+        return !path.copy(strokingWithWidth: tolerance * 2 + width, lineCap: .round, lineJoin: .round, miterLimit: 1).contains(point)
+    }
+
+    /// The box dragged out to `point`, selecting the points inside it.
+    private func dragPathMarquee(to point: CGPoint) {
+        guard var marquee = pathMarquee, let knots = pathKnotsInDocument else { return }
+        marquee.end = point
+        pathMarquee = marquee
+        var selected = marquee.base
+        for (subpath, value) in knots.enumerated() {
+            for (index, knot) in value.knots.enumerated() where marquee.rect.contains(knot.anchor) {
+                selected.insert(PathKnot(subpath: subpath, knot: index))
+            }
+        }
+        selectedPathKnots = selected
+    }
+
     /// Shift-click on a shape: its layer joins the selected ones, or leaves them. The active layer stays active unless
     /// it's the one taken away.
     private func toggleShapeSelection(_ id: UUID) {
@@ -289,6 +336,10 @@ extension EditorSession {
     /// Path Selection (or a drag on the shape itself) moves the whole shape; Direct Selection moves the points
     /// selected, or one handle. A handle of a smooth point turns its partner with it, unless `breaksHandle` (Option).
     func dragPath(to point: CGPoint, breaksHandle: Bool) {
+        if pathMarquee != nil {
+            if point.x.isFinite, point.y.isFinite { dragPathMarquee(to: point) }
+            return
+        }
         guard var drag = pathDrag, point.x.isFinite, point.y.isFinite,
               let index = document?.layers.firstIndex(where: { $0.id == drag.layerID }) else { return }
         let dx = point.x - drag.start.x, dy = point.y - drag.start.y
@@ -358,6 +409,7 @@ extension EditorSession {
     }
 
     func endPathDrag() {
+        pathMarquee = nil
         guard pathDrag != nil else { return }
         pathDrag = nil
         endEdit()

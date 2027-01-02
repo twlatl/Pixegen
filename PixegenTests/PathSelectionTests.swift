@@ -79,6 +79,26 @@ struct PathSelectionTests {
         #expect(layers.first { $0.id == second }?.transform.origin == CGPoint(x: 65, y: 42))
     }
 
+    @Test func directSelectionDragsABoxOverSeveralPoints() {
+        let session = makeSession()
+        draw(session, .rectangle, from: CGPoint(x: 10, y: 10), to: CGPoint(x: 40, y: 30))
+        session.selectTool(.pathSelection)
+        session.pathSelectionMode = .direct
+        session.selectedPathKnots = []
+        let count = session.history.undoCount
+        // From outside the shape, over its two right corners.
+        drag(session, from: CGPoint(x: 60, y: 5), to: CGPoint(x: 35, y: 35))
+        #expect(session.selectedPathKnots.count == 2)
+        #expect(session.history.undoCount == count, "selecting is not an edit")
+        // From inside the shape, which boxes rather than moves; Shift keeps what was selected.
+        drag(session, from: CGPoint(x: 25, y: 20), to: CGPoint(x: 5, y: 5), extend: true)
+        #expect(session.selectedPathKnots.count == 3)
+        #expect(session.activeLayer?.transform.origin == CGPoint(x: 10, y: 10))
+        // Dragging one of them moves them all.
+        drag(session, from: CGPoint(x: 40, y: 10), to: CGPoint(x: 45, y: 10))
+        #expect(anchors(session).contains { near($0, CGPoint(x: 45, y: 30)) })
+    }
+
     @Test func aRectanglesPathIsItsFourCorners() {
         let session = makeSession()
         draw(session, .rectangle, from: CGPoint(x: 10, y: 10), to: CGPoint(x: 40, y: 30))
