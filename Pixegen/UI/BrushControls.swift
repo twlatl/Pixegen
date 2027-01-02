@@ -43,21 +43,19 @@ struct BrushControls: View {
                                                              set: { session.brushSettings.diameter = $0.isFinite ? CGFloat(min(2000, max(1, $0))) : 40 }),
                               format: .number.precision(.fractionLength(0)))
                     .frame(width: 48).textFieldStyle(.roundedBorder)
-                    .arrowSteps(value: { Double(session.brushSettings.diameter) },
-                                change: { session.brushSettings.diameter = CGFloat(min(2000, max(1, $0))) })
+                    .toolbarSteps(unit: "px", value: { Double(session.brushSettings.diameter) },
+                                  change: { session.brushSettings.diameter = CGFloat(min(2000, max(1, $0))) })
                     .onChange(of: session.brushSettings.diameter) { _, value in
                         session.brushSettings.diameter = value.isFinite ? min(2000, max(1, value)) : 40
                     }
-                    .unitSuffix("px")
                     Text("Hardness").scrubbable(sensitivity: 0.01, value: $session.brushSettings.hardness, range: 0...1)
                     Slider(value: $session.brushSettings.hardness, in: 0...1).frame(width: 100)
                     TextField("Hardness", value: Binding<Double>(get: { Double(session.brushSettings.hardness * 100) },
                                                                  set: { session.brushSettings.hardness = $0.isFinite ? CGFloat(min(1, max(0, $0 / 100))) : 1 }),
                               format: .number.precision(.fractionLength(0)))
                     .frame(width: 42).textFieldStyle(.roundedBorder)
-                    .arrowSteps(value: { Double(session.brushSettings.hardness * 100) },
-                                change: { session.brushSettings.hardness = CGFloat(min(1, max(0, $0 / 100))) })
-                    .unitSuffix("%")
+                    .toolbarSteps(unit: "%", value: { Double(session.brushSettings.hardness * 100) },
+                                  change: { session.brushSettings.hardness = CGFloat(min(1, max(0, $0 / 100))) })
                     Text(session.tool == .blur ? "Strength" : "Opacity")
                         .scrubbable(sensitivity: 0.01, value: $session.brushSettings.opacity, range: 0.01...1)
                     Slider(value: $session.brushSettings.opacity, in: 0.01...1).frame(width: 100)
@@ -65,10 +63,9 @@ struct BrushControls: View {
                                                                 set: { session.brushSettings.opacity = $0.isFinite ? CGFloat(min(100, max(1, $0)) / 100) : 1 }),
                               format: .number.precision(.fractionLength(0)))
                     .frame(width: 42).textFieldStyle(.roundedBorder)
-                    .arrowSteps(value: { Double(session.brushSettings.opacity * 100) },
-                                change: { session.brushSettings.opacity = CGFloat(min(100, max(1, $0)) / 100) })
+                    .toolbarSteps(unit: "%", value: { Double(session.brushSettings.opacity * 100) },
+                                  change: { session.brushSettings.opacity = CGFloat(min(100, max(1, $0)) / 100) })
                     .help("Press 1–9 for 10–90%, 0 for 100%")
-                    .unitSuffix("%")
                     // Blur softens by a radius of its own, apart from how strongly it lays the softening down.
                     if session.tool == .blur, session.blurMode == .blur {
                         Text("Radius").scrubbable(sensitivity: 0.1, value: $session.brushSettings.blurRadius, range: 0.5...50)
@@ -79,10 +76,9 @@ struct BrushControls: View {
                                                                    set: { session.brushSettings.blurRadius = $0.isFinite ? CGFloat(min(50, max(0.5, $0))) : 5 }),
                                   format: .number.precision(.fractionLength(0...1)))
                         .frame(width: 42).textFieldStyle(.roundedBorder)
-                        .arrowSteps(value: { Double(session.brushSettings.blurRadius) },
-                                    change: { session.brushSettings.blurRadius = CGFloat(min(50, max(0.5, $0))) })
+                        .toolbarSteps(unit: "px", value: { Double(session.brushSettings.blurRadius) },
+                                      change: { session.brushSettings.blurRadius = CGFloat(min(50, max(0.5, $0))) })
                         .help("How far the blur softens, in pixels")
-                        .unitSuffix("px")
                     }
                     // Paint and Erase only: healing, cloning and smearing have their own feel.
                     if session.tool == .brush {
@@ -93,8 +89,8 @@ struct BrushControls: View {
                                                                       set: { session.brushSettings.smoothing = $0.isFinite ? CGFloat(min(100, max(0, $0))) : 0 }),
                                   format: .number.precision(.fractionLength(0)))
                         .frame(width: 42).textFieldStyle(.roundedBorder)
-                        .arrowSteps(value: { Double(session.brushSettings.smoothing) },
-                                    change: { session.brushSettings.smoothing = CGFloat(min(100, max(0, $0))) })
+                        .toolbarSteps(value: { Double(session.brushSettings.smoothing) },
+                                      change: { session.brushSettings.smoothing = CGFloat(min(100, max(0, $0))) })
                         .help("The brush trails the pointer on a string this long, so a shaky hand still draws a smooth line")
                     }
                     if session.isMaskSelected {

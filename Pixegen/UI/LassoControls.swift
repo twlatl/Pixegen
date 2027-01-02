@@ -68,10 +68,8 @@ struct LassoControls: View {
                                                             set: { session.selectionFeatherAmount = $0.isFinite ? Int(min(250, max(1, $0))) : 2 }),
                                   format: .number.precision(.fractionLength(0)))
                         .frame(width: 48).textFieldStyle(.roundedBorder).multilineTextAlignment(.trailing)
-                        .arrowSteps(value: { Double(session.selectionFeatherAmount) },
-                                    change: { session.selectionFeatherAmount = Int(min(250, max(1, $0))) })
-                        .unitSuffix("px", scrubValue: $session.selectionFeatherAmount,
-                                    sensitivity: 1, range: 1...250)
+                        .toolbarSteps(unit: "px", scrubRange: 1...250, value: { Double(session.selectionFeatherAmount) },
+                                      change: { session.selectionFeatherAmount = Int(min(250, max(1, $0))) })
                     }
                 }
             }
@@ -96,8 +94,8 @@ struct LassoControls: View {
                           format: .number)
                     .frame(width: 44).textFieldStyle(.roundedBorder)
                     .multilineTextAlignment(.trailing)
-                    .arrowSteps(value: { Double(session.wandSettings.tolerance) },
-                                change: { session.wandSettings.tolerance = Int(min(255, max(0, $0.rounded()))) })
+                    .toolbarSteps(value: { Double(session.wandSettings.tolerance) },
+                                  change: { session.wandSettings.tolerance = Int(min(255, max(0, $0.rounded()))) })
             }
             .help("How far each color channel (0–255) can differ from the clicked color and still be selected")
             Picker("Sample Size", selection: $session.wandSettings.sampleSize) {
@@ -131,9 +129,8 @@ struct LassoControls: View {
                           format: .number)
                     .frame(width: 40).textFieldStyle(.roundedBorder)
                     .multilineTextAlignment(.trailing)
-                    .arrowSteps(value: { Double(session.objectSelectionSettings.edgeOffset) },
-                                change: { session.objectSelectionSettings.edgeOffset = Int(min(10, max(-10, $0.rounded()))) })
-                    .unitSuffix("px")
+                    .toolbarSteps(unit: "px", value: { Double(session.objectSelectionSettings.edgeOffset) },
+                                  change: { session.objectSelectionSettings.edgeOffset = Int(min(10, max(-10, $0.rounded()))) })
             }
             // The bar squeezes text before controls, so without this the label and unit collapse to
             // nothing the moment a selection adds its own buttons, leaving an unlabelled number box.
@@ -151,9 +148,8 @@ struct LassoControls: View {
                       format: .number)
                 .frame(width: 40).textFieldStyle(.roundedBorder)
                 .multilineTextAlignment(.trailing)
-                .arrowSteps(value: { Double(amount.wrappedValue) },
-                            change: { amount.wrappedValue = Int(min(500, max(1, $0.rounded()))) })
-                .unitSuffix("px", scrubValue: amount, sensitivity: 1, range: 1...500)
+                .toolbarSteps(unit: "px", scrubRange: 1...500, value: { Double(amount.wrappedValue) },
+                              change: { amount.wrappedValue = Int(min(500, max(1, $0.rounded()))) })
         }
         .disabled(!session.canModifySelection)
         .help("\(title) the selection by this many pixels")

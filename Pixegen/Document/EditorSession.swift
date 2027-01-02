@@ -433,6 +433,7 @@ final class EditorSession {
     var selectedPathKnots: Set<PathKnot> = []
     /// A shape's path, or some of its points, being dragged with the Path Selection tool.
     var pathDrag: PathDrag?
+    var pathMarquee: PathMarquee?
     var penMode = PenMode.pen
     /// What a finished pen path makes: a shape layer, or the work path. The Pen has no Pixels mode.
     var penOutput = ShapeMode.shape { didSet { if penOutput != .path { workPath = nil } } }

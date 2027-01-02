@@ -35,10 +35,45 @@ extension View {
         }
     }
 
+    /// A tool bar's number field with its unit and up and down arrows: a click on an arrow, or Up and Down in the
+    /// field, steps the value by one, or ten with Shift. `change` keeps it in range. With a `scrubRange`, the unit is
+    /// also a drag target.
+    func toolbarSteps(unit: String? = nil, scrubRange: ClosedRange<Double>? = nil,
+                      value: @escaping () -> Double, change: @escaping (Double) -> Void) -> some View {
+        HStack(spacing: 2) {
+            arrowSteps(value: value, change: change)
+            ToolbarStepArrows(unit: unit, scrubRange: scrubRange, value: value, change: change)
+        }
+    }
+
     func toolHeaderBar() -> some View {
         font(ToolHeaderStyle.controlFont)
             .controlSize(.regular)
             .frame(height: ToolHeaderStyle.height)
             .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+/// The unit and arrows after a tool bar's number field.
+struct ToolbarStepArrows: View {
+    var unit: String? = nil
+    var scrubRange: ClosedRange<Double>? = nil
+    let value: () -> Double
+    let change: (Double) -> Void
+
+    var body: some View {
+        if let unit {
+            if let scrubRange {
+                Text(unit).scrubbable(sensitivity: 1, value: Binding(get: value, set: change), range: scrubRange)
+            } else {
+                Text(unit)
+            }
+        }
+        Stepper("Value", onIncrement: { step(1) }, onDecrement: { step(-1) })
+            .labelsHidden()
+    }
+
+    private func step(_ direction: Double) {
+        change(value() + direction * (NSEvent.modifierFlags.contains(.shift) ? 10 : 1))
     }
 }

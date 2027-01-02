@@ -23,6 +23,16 @@ nonisolated enum PathHit: Equatable, Sendable {
     case shape(UUID)
 }
 
+/// Direct Selection's drag across empty space: a box that picks the points inside it.
+struct PathMarquee {
+    /// Where the drag began and is now, in document pixels.
+    var start: CGPoint
+    var end: CGPoint
+    /// The points Shift keeps selected besides those in the box.
+    let base: Set<PathKnot>
+    var rect: CGRect { CGRect(x: min(start.x, end.x), y: min(start.y, end.y), width: abs(end.x - start.x), height: abs(end.y - start.y)) }
+}
+
 /// A path being dragged with the Path Selection tool. Every step starts again from the layer as it was when the drag
 /// began, so nothing drifts.
 struct PathDrag {
@@ -47,6 +57,8 @@ struct PathDrag {
     var text: LayerTextStyle? = nil
     var toDocument: CGAffineTransform? = nil
     var slide: TextPathSlide? = nil
+    /// Set for a Control-Option drag, which moves text on a path out from it or in: layer pixels per document pixel.
+    var spacingScale: CGFloat? = nil
 }
 
 extension EditorSession {
@@ -208,7 +220,20 @@ extension EditorSession {
     func beginPathDrag(at point: CGPoint, tolerance: CGFloat, extend: Bool, borrowed: Bool = false) {
         guard tool == .pathSelection || (borrowed && tool == .pen), canEditLayers, point.x.isFinite, point.y.isFinite else { return }
         let direct = borrowed || pathSelectionMode == .direct
-        guard let hit = pathHit(at: point, tolerance: tolerance, direct: direct) else {
+        let found = pathHit(at: point, tolerance: tolerance, direct: direct)
+        // Direct Selection drags a box from anywhere that isn't a point, a handle or an outline, the inside of a shape
+        // included. Text on a path keeps its slide, and the Pen's borrowed arrow still moves shapes.
+        if direct, !borrowed, startsPathMarquee(found, at: point, tolerance: tolerance) {
+            // Inside another shape: that one's points are the ones to pick from.
+            if case .shape(let id) = found, id != activeLayerID {
+                selectLayer(id)
+                selectedPathKnots = []
+            }
+            if !extend { selectedPathKnots = [] }
+            if selectedPath != nil { pathMarquee = PathMarquee(start: point, end: point, base: selectedPathKnots) }
+            return
+        }
+        guard let hit = found else {
             if !extend { selectedPathKnots = [] }
             return
         }
@@ -266,6 +291,53 @@ extension EditorSession {
         beginEdit(!direct || drag.hit == .shape(layer.id) ? (drag.companions.isEmpty ? "Move Path" : "Move Paths") : "Edit Path")
     }
 
+    /// Control-Option-drag: moves the letters of the text on a path under `point` off its path, or failing that the
+    /// active layer's, as Control-Option-Up and Down do; `dragPath` follows the pointer up and down. False when there's
+    /// no such text, so the press goes on as usual.
+    func beginTextPathSpacing(at point: CGPoint, tolerance: CGFloat) -> Bool {
+        guard textDraft == nil, canEditLayers, point.x.isFinite, point.y.isFinite, let document else { return false }
+        let visible = document.effectiveVisibleIDs
+        let under = document.layers.reversed().first { layer in
+            guard visible.contains(layer.id), let text = layer.liveText, text.style.path != nil else { return false }
+            let letters = text.style.fontSize * layer.transform.size.height / CGFloat(max(1, text.image.height))
+            return isOnTextPath(layer, at: point, tolerance: tolerance + letters)
+        }
+        guard let layer = under ?? pathTextLayer, let text = layer.liveText else { return false }
+        if layer.id != activeLayerID { selectLayer(layer.id); selectedPathKnots = [] }
+        guard !isLocked(layer.id) else { NSSound.beep(); return true }
+        var drag = PathDrag(layerID: layer.id, hit: .shape(layer.id), start: point, style: nil, transform: layer.transform,
+                            knots: [], moving: [])
+        drag.text = text.style
+        drag.spacingScale = CGFloat(text.image.height) / max(1, layer.transform.size.height)
+        pathDrag = drag
+        beginEdit("Move Type Off Path")
+        return true
+    }
+
+    private func startsPathMarquee(_ hit: PathHit?, at point: CGPoint, tolerance: CGFloat) -> Bool {
+        guard let hit else { return true }
+        guard case .shape(let id) = hit, let layer = document?.layers.first(where: { $0.id == id }), let shape = layer.liveShape,
+              let knots = Self.pathKnots(style: shape.style, transform: layer.transform, image: shape.image) else { return false }
+        var map = layer.transform.unitToDocument
+        guard let path = ShapeOutline.path(of: knots).copy(using: &map) else { return false }
+        let width = shape.style.kind == .line ? shape.style.lineWidth ?? 0 : shape.style.stroke?.width ?? 0
+        return !path.copy(strokingWithWidth: tolerance * 2 + width, lineCap: .round, lineJoin: .round, miterLimit: 1).contains(point)
+    }
+
+    /// The box dragged out to `point`, selecting the points inside it.
+    private func dragPathMarquee(to point: CGPoint) {
+        guard var marquee = pathMarquee, let knots = pathKnotsInDocument else { return }
+        marquee.end = point
+        pathMarquee = marquee
+        var selected = marquee.base
+        for (subpath, value) in knots.enumerated() {
+            for (index, knot) in value.knots.enumerated() where marquee.rect.contains(knot.anchor) {
+                selected.insert(PathKnot(subpath: subpath, knot: index))
+            }
+        }
+        selectedPathKnots = selected
+    }
+
     /// Shift-click on a shape: its layer joins the selected ones, or leaves them. The active layer stays active unless
     /// it's the one taken away.
     private func toggleShapeSelection(_ id: UUID) {
@@ -289,10 +361,23 @@ extension EditorSession {
     /// Path Selection (or a drag on the shape itself) moves the whole shape; Direct Selection moves the points
     /// selected, or one handle. A handle of a smooth point turns its partner with it, unless `breaksHandle` (Option).
     func dragPath(to point: CGPoint, breaksHandle: Bool) {
+        if pathMarquee != nil {
+            if point.x.isFinite, point.y.isFinite { dragPathMarquee(to: point) }
+            return
+        }
         guard var drag = pathDrag, point.x.isFinite, point.y.isFinite,
               let index = document?.layers.firstIndex(where: { $0.id == drag.layerID }) else { return }
         let dx = point.x - drag.start.x, dy = point.y - drag.start.y
         drag.moved = drag.moved || dx != 0 || dy != 0
+        // Up the screen stands the letters farther off the path, down brings them back and past it.
+        if let scale = drag.spacingScale, var style = drag.text, var path = style.path {
+            pathDrag = drag
+            let offset = min(max((path.baselineOffset - dy * scale).rounded(), -TextPath.maxOffset), TextPath.maxOffset)
+            path.offset = offset == 0 ? nil : offset
+            style.path = path
+            applyTextPath(style, at: index)
+            return
+        }
         if var slide = drag.slide, let toDocument = drag.toDocument, var style = drag.text {
             style.path = slide.drag(to: point.applying(toDocument.inverted()))
             drag.slide = slide
@@ -358,6 +443,7 @@ extension EditorSession {
     }
 
     func endPathDrag() {
+        pathMarquee = nil
         guard pathDrag != nil else { return }
         pathDrag = nil
         endEdit()

@@ -24,10 +24,9 @@ struct GradientControls: View {
                                                                 set: { session.gradientSettings.opacity = $0.isFinite ? CGFloat(min(100, max(1, $0)) / 100) : 1 }),
                               format: .number.precision(.fractionLength(0)))
                     .frame(width: 42).textFieldStyle(.roundedBorder)
-                    .arrowSteps(value: { Double(session.gradientSettings.opacity * 100) },
-                                change: { session.gradientSettings.opacity = CGFloat(min(100, max(1, $0)) / 100) })
+                    .toolbarSteps(unit: "%", value: { Double(session.gradientSettings.opacity * 100) },
+                                  change: { session.gradientSettings.opacity = CGFloat(min(100, max(1, $0)) / 100) })
                     .help("Press 1–9 for 10–90%, 0 for 100%")
-                    .unitSuffix("%")
                 }
             }
             .scrollIndicators(.never)
@@ -101,8 +100,8 @@ struct PaintBucketControls: View {
                                   format: .number)
                             .frame(width: 44).textFieldStyle(.roundedBorder)
                             .multilineTextAlignment(.trailing)
-                            .arrowSteps(value: { Double(session.bucketSettings.tolerance) },
-                                        change: { session.bucketSettings.tolerance = Int(min(255, max(0, $0.rounded()))) })
+                            .toolbarSteps(value: { Double(session.bucketSettings.tolerance) },
+                                          change: { session.bucketSettings.tolerance = Int(min(255, max(0, $0.rounded()))) })
                     }
                     .help("How far each color channel (0–255) can differ from the clicked color and still be filled")
                     Picker("Sample", selection: $session.bucketSettings.sampleAllLayers) {
@@ -119,10 +118,9 @@ struct PaintBucketControls: View {
                                                                 set: { session.bucketSettings.opacity = $0.isFinite ? CGFloat(min(100, max(1, $0)) / 100) : 1 }),
                               format: .number.precision(.fractionLength(0)))
                     .frame(width: 42).textFieldStyle(.roundedBorder)
-                    .arrowSteps(value: { Double(session.bucketSettings.opacity * 100) },
-                                change: { session.bucketSettings.opacity = CGFloat(min(100, max(1, $0)) / 100) })
+                    .toolbarSteps(unit: "%", value: { Double(session.bucketSettings.opacity * 100) },
+                                  change: { session.bucketSettings.opacity = CGFloat(min(100, max(1, $0)) / 100) })
                     .help("Press 1–9 for 10–90%, 0 for 100%")
-                    .unitSuffix("%")
                 }
             }
             .scrollIndicators(.never)

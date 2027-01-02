@@ -114,6 +114,52 @@ struct FilterSheet: View {
             case .motionBlur:
                 control("Angle", \.angle, range: -90...90, unit: "°", decimals: 0, logarithmic: false)
                 control("Distance", \.distance, range: 1...2000, unit: "px", decimals: 0, logarithmic: true)
+            case .despeckle, .facet, .fragment, .clouds, .differenceClouds:
+                // These apply from the menu; there is nothing to set.
+                EmptyView()
+            case .dustAndScratches:
+                control("Radius", \.more.dustRadius, range: 1...100, unit: "px", decimals: 0, logarithmic: true)
+                control("Threshold", \.more.dustThreshold, range: 0...255, unit: "", decimals: 0, logarithmic: false)
+                    .help("How different a pixel must be from its neighbors to count as dust, in levels")
+            case .median:
+                control("Radius", \.more.medianRadius, range: 1...500, unit: "px", decimals: 0, logarithmic: true)
+            case .reduceNoise:
+                control("Strength", \.more.strength, range: 0...10, unit: "", decimals: 0, logarithmic: false)
+                control("Preserve Details", \.more.preserveDetails, range: 0...100, unit: "%", decimals: 0, logarithmic: false)
+                control("Reduce Color Noise", \.more.reduceColorNoise, range: 0...100, unit: "%", decimals: 0, logarithmic: false)
+                control("Sharpen Details", \.more.sharpenDetails, range: 0...100, unit: "%", decimals: 0, logarithmic: false)
+                Toggle("Remove JPEG Artifact", isOn: flag(\.more.removeJPEGArtifact))
+            case .colorHalftone:
+                control("Max. Radius", \.more.maxRadius, range: 4...127, unit: "px", decimals: 0, logarithmic: true)
+                Text("Screen Angles").font(.headline)
+                control("Channel 1", \.more.channel1, range: -360...360, unit: "°", decimals: 0, logarithmic: false)
+                control("Channel 2", \.more.channel2, range: -360...360, unit: "°", decimals: 0, logarithmic: false)
+                control("Channel 3", \.more.channel3, range: -360...360, unit: "°", decimals: 0, logarithmic: false)
+                control("Channel 4", \.more.channel4, range: -360...360, unit: "°", decimals: 0, logarithmic: false)
+                    .help("CMYK's black; an RGB picture has no fourth channel")
+            case .crystallize:
+                control("Cell Size", \.more.crystalSize, range: 3...300, unit: "px", decimals: 0, logarithmic: true)
+            case .mosaic:
+                control("Cell Size", \.more.mosaicSize, range: 2...200, unit: "px", decimals: 0, logarithmic: true)
+            case .pointillize:
+                control("Cell Size", \.more.pointSize, range: 3...300, unit: "px", decimals: 0, logarithmic: true)
+            case .mezzotint:
+                Picker("Type", selection: Binding(get: { settings.more.mezzotint }, set: { new in update { $0.more.mezzotint = new } })) {
+                    ForEach(MezzotintType.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                }
+            case .fibers:
+                control("Variance", \.more.variance, range: 1...64, unit: "", decimals: 0, logarithmic: false)
+                control("Strength", \.more.fiberStrength, range: 1...64, unit: "", decimals: 0, logarithmic: false)
+                Button("Randomize") { update { $0.more.variation = .random(in: .min ... .max) } }
+                    .frame(maxWidth: .infinity)
+            case .lensFlare:
+                Text("Click or drag on the canvas to move the flare")
+                    .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                control("Brightness", \.more.brightness, range: 10...300, unit: "%", decimals: 0, logarithmic: false)
+                Picker("Lens Type", selection: Binding(get: { settings.more.lens }, set: { new in update { $0.more.lens = new } })) {
+                    ForEach(LensType.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                }
+                .pickerStyle(.radioGroup)
             case .addNoise:
                 control("Amount", \.amount, range: 0.1...400, unit: "%", decimals: 1, logarithmic: true)
                 HStack(spacing: 10) {

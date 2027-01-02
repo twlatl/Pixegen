@@ -598,7 +598,12 @@ final class InlineTextEditor: NSView, NSTextViewDelegate {
         context.strokePath()
     }
 
+    override func menu(for event: NSEvent) -> NSMenu? {
+        event.modifierFlags.isSuperset(of: [.control, .option]) ? nil : super.menu(for: event)
+    }
+
     override func mouseDown(with event: NSEvent) {
+        if canvas?.beginSpacingDrag(with: event) == true { return }
         if let style = pathStyle, let path = style.path {
             let point = convert(event.locationInWindow, from: nil)
             // Command-drag slides the text along its path, as the Path Selection tool does.
@@ -626,6 +631,7 @@ final class InlineTextEditor: NSView, NSTextViewDelegate {
         resize = (handle, fixed, transform, pixel)
     }
     override func mouseDragged(with event: NSEvent) {
+        if canvas?.dragDraftSpacing(with: event) == true { return }
         if var slide, let canvas, let anchor = pathStyle?.anchor {
             let point = convert(event.locationInWindow, from: nil)
             let path = slide.drag(to: CGPoint(x: point.x - anchor.x, y: point.y - anchor.y))
@@ -666,7 +672,9 @@ final class InlineTextEditor: NSView, NSTextViewDelegate {
         canvas.session.textDraft = draft
         canvas.synchronizeDisplay()
     }
-    override func mouseUp(with event: NSEvent) { resize = nil; slide = nil; window?.makeFirstResponder(textView) }
+    override func mouseUp(with event: NSEvent) {
+        _ = canvas?.endDraftSpacing()
+        resize = nil; slide = nil; window?.makeFirstResponder(textView) }
 }
 
 extension CanvasView {

@@ -38,9 +38,8 @@ struct TypeControls: View {
                     })
                         .frame(width: 210).help("Font, with each family's weights and italics in its submenu")
                     TextField("Size", value: number(\.fontSize), format: .number).frame(width: 52)
-                        .unitSuffix("px", scrubValue: value(\.fontSize), sensitivity: 1, range: 1...2000, step: 1)
-                        .arrowSteps(value: { Double(session.currentTextStyle.fontSize) },
-                                    change: { stepped in session.changeTextStyle { $0.fontSize = CGFloat(min(2000, max(1, stepped))) } })
+                        .toolbarSteps(unit: "px", scrubRange: 1...2000, value: { Double(session.currentTextStyle.fontSize) },
+                                      change: { stepped in session.changeTextStyle { $0.fontSize = CGFloat(min(2000, max(1, stepped))) } })
                     ColorWell(title: "Text color", color: session.typeColor, session: session) { session.openTextColorPicker() }
                     HStack(spacing: 2) {
                         ForEach(TextAlignment.allCases, id: \.self) { alignment in
@@ -63,8 +62,8 @@ struct TypeControls: View {
                     }
                     Text("Tracking").scrubbable(sensitivity: 1, value: value(\.tracking), range: -100...1000, step: 1)
                     TextField("Tracking", value: number(\.tracking), format: .number).frame(width: 45)
-                        .arrowSteps(value: { Double(session.currentTextStyle.tracking) },
-                                    change: { stepped in session.changeTextStyle { $0.tracking = CGFloat(stepped) } })
+                        .toolbarSteps(value: { Double(session.currentTextStyle.tracking) },
+                                      change: { stepped in session.changeTextStyle { $0.tracking = CGFloat(stepped) } })
                     Text("Leading").scrubbable(sensitivity: 1, value: value(\.leading), range: 0...5000, step: 1)
                     // 0 means Auto: the field is left empty so its "Auto" placeholder shows through.
                     TextField("Leading", text: Binding(get: {
@@ -75,8 +74,8 @@ struct TypeControls: View {
                         session.changeTextStyle { $0.leading = CGFloat(max(0, min(5000, value))) }
                     }), prompt: Text("Auto"))
                         .frame(width: 52)
-                        .arrowSteps(value: { Double(session.currentTextStyle.lineHeight) },
-                                    change: { stepped in session.changeTextStyle { $0.leading = CGFloat(max(0, stepped)) } })
+                        .toolbarSteps(value: { Double(session.currentTextStyle.lineHeight) },
+                                      change: { stepped in session.changeTextStyle { $0.leading = CGFloat(max(0, stepped)) } })
                         .help("Line height, baseline to baseline. Empty or 0 is Auto: 120% of the font size.")
                 }
             }.scrollIndicators(.never)
