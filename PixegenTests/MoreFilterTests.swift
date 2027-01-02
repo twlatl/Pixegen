@@ -97,9 +97,14 @@ struct MoreFilterTests {
         let first = try apply(kind, to: image, more, seed: 1)
         #expect(first == (try apply(kind, to: image, more, seed: 1)))
         #expect(first != (try apply(kind, to: image, more, seed: 2)))
-        #expect(stride(from: 0, to: first.count, by: 4).allSatisfy {
-            first[$0 + 1] == 0 && abs(Int(first[$0]) + Int(first[$0 + 2]) - 255) <= 1
-        })
+        // Red to blue has no green, and what one of the others gains the other loses. Written out in steps for CI's
+        // Xcode 26.6, which can't type-check it as one expression in time.
+        let between = stride(from: 0, to: first.count, by: 4).allSatisfy { (index: Int) -> Bool in
+            let red = Int(first[index])
+            let blue = Int(first[index + 2])
+            return first[index + 1] == 0 && abs(red + blue - 255) <= 1
+        }
+        #expect(between)
     }
 
     @Test func differenceCloudsAreTheCloudsAgainstWhatIsThere() throws {
