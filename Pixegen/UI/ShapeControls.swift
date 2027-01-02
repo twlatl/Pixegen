@@ -213,8 +213,8 @@ struct ShapeStyleControls: View {
             }
             let text = TextField(title ?? "Width", value: clamped, format: .number.precision(.fractionLength(0)))
                 .frame(width: 48).textFieldStyle(.roundedBorder).multilineTextAlignment(.trailing)
-                .arrowSteps(value: { clamped.wrappedValue }, change: { clamped.wrappedValue = $0 })
-            if let unit { text.unitSuffix(unit) } else { text }
+                .toolbarSteps(unit: unit, value: { clamped.wrappedValue }, change: { clamped.wrappedValue = $0 })
+            text
         }
         .help(help)
     }

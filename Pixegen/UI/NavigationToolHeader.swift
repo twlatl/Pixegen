@@ -28,6 +28,8 @@ struct NavigationToolHeader: View {
                     .unitSuffix("%", scrubValue: Binding<Double>(
                         get: { Double(session.viewport.zoom * 100) }, set: { step($0) }),
                         sensitivity: 1, range: 0.1...3200)
+                ToolbarStepArrows(value: { Double(session.viewport.zoom * 100) }, change: { step($0) })
+                    .disabled(session.document == nil || session.showsBusy)
             }
             Spacer()
         }
