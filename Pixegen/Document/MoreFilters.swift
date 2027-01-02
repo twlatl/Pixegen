@@ -113,10 +113,9 @@ nonisolated extension FilterKind {
 
 nonisolated extension PixelFilter {
     /// Runs one of the Noise, Pixelate or Render filters over `job.image`.
-    static func runMore(_ job: FilterJob, settings: MoreFilterSettings) throws -> CGImage {
+    static func runMore(_ job: FilterJob, settings: MoreFilterSettings, usesGPU: Bool = true) throws -> CGImage {
         let width = job.image.width, height = job.image.height
-        let source = try BrushRaster.context(width: width, height: height, mask: false)
-        BrushRaster.draw(job.image, in: CGRect(x: 0, y: 0, width: width, height: height), mask: false, context: source)
+        let source = try BrushRaster.copy(job.image)
         let destination = try BrushRaster.context(width: width, height: height, mask: false)
         guard let from = source.data?.assumingMemoryBound(to: UInt8.self),
               let into = destination.data?.assumingMemoryBound(to: UInt8.self) else { throw ExportError.render }
@@ -124,6 +123,13 @@ nonisolated extension PixelFilter {
         func inks(_ color: AdjustmentColor) -> [Float] { [Float(color.red), Float(color.green), Float(color.blue)] }
         let foreground = inks(settings.foreground), background = inks(settings.background)
         let seed = job.seed &+ settings.variation
+        // The heavy ones on the GPU; the rest, and any the GPU can't take, below.
+        if usesGPU, stride == width * 4, destination.bytesPerRow == stride,
+           MetalFilters.shared?.draw(job.kind, from: from, into: into, width: width, height: height,
+                                     parameters: parameters(job, settings, seed: seed)) == true {
+            guard let result = destination.makeImage() else { throw ExportError.render }
+            return result
+        }
         switch job.kind {
         case .despeckle: filter_despeckle(from, into, width, height, stride)
         case .dustAndScratches:
@@ -149,13 +155,49 @@ nonisolated extension PixelFilter {
             filter_fibers(into, width, height, stride, Float(settings.variance), Float(settings.fiberStrength),
                           foreground, background, seed)
         case .lensFlare:
-            let center = settings.flareCenter?.applying(job.mapping.inverted())
-                ?? CGPoint(x: Double(width) * 0.4, y: Double(height) * 0.4)
+            let center = flareCenter(job, settings)
             filter_lens_flare(from, into, width, height, stride, center.x, center.y, settings.brightness,
                               Int32(LensType.allCases.firstIndex(of: settings.lens) ?? 0))
         default: throw ExportError.render
         }
         guard let result = destination.makeImage() else { throw ExportError.render }
         return result
+    }
+
+    /// `job`'s settings as the GPU reads them, each filter's in the places its kernel looks.
+    private static func parameters(_ job: FilterJob, _ settings: MoreFilterSettings, seed: UInt32) -> MetalFilters.Parameters {
+        var result = MetalFilters.Parameters()
+        result.seed = seed
+        func ink(_ color: AdjustmentColor) -> SIMD4<Float> { SIMD4(Float(color.red), Float(color.green), Float(color.blue), 1) }
+        result.foreground = ink(settings.foreground)
+        result.background = ink(settings.background)
+        switch job.kind {
+        case .dustAndScratches: result.size = Int32(settings.dustRadius); result.mode = Int32(settings.dustThreshold)
+        case .median: result.size = Int32(settings.medianRadius)
+        case .reduceNoise:
+            result.values = SIMD4(Float(settings.strength), Float(settings.preserveDetails), Float(settings.reduceColorNoise),
+                                  Float(settings.sharpenDetails))
+            result.mode = settings.removeJPEGArtifact ? 1 : 0
+        case .colorHalftone:
+            result.values.x = Float(settings.maxRadius)
+            result.angles = SIMD4(Float(settings.channel1), Float(settings.channel2), Float(settings.channel3), 0)
+        case .crystallize: result.size = Int32(settings.crystalSize)
+        case .mezzotint: result.mode = Int32(MezzotintType.allCases.firstIndex(of: settings.mezzotint) ?? 0)
+        case .pointillize: result.size = Int32(settings.pointSize)
+        case .differenceClouds: result.mode = 1
+        case .fibers: result.values = SIMD4(Float(settings.variance), Float(settings.fiberStrength), 0, 0)
+        case .lensFlare:
+            let center = flareCenter(job, settings)
+            result.values = SIMD4(Float(center.x), Float(center.y), Float(settings.brightness), 0)
+            result.mode = Int32(LensType.allCases.firstIndex(of: settings.lens) ?? 0)
+        default: break
+        }
+        return result
+    }
+
+    /// Where Lens Flare's center falls in `job`'s pixels.
+    private static func flareCenter(_ job: FilterJob, _ settings: MoreFilterSettings) -> CGPoint {
+        settings.flareCenter?.applying(job.mapping.inverted())
+            ?? CGPoint(x: Double(job.image.width) * 0.4, y: Double(job.image.height) * 0.4)
     }
 }

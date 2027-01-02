@@ -44,8 +44,10 @@ void filter_median(const uint8_t *source, uint8_t *destination, size_t width, si
     uint8_t *color = malloc(width * height * 3);
     if (!half || !color) { free(half); free(color); memcpy(destination, source, stride * height); return; }
     for (int dy = -radius; dy <= radius; ++dy) half[dy + radius] = (int)floor(sqrt((radius + 0.5) * (radius + 0.5) - dy * dy));
-    for (size_t y = 0; y < height; ++y)
-        for (size_t x = 0; x < width; ++x) straight(source + y * stride + x * 4, color + (y * width + x) * 3);
+    in_rows(height, ^(size_t first, size_t end) {
+        for (size_t y = first; y < end; ++y)
+            for (size_t x = 0; x < width; ++x) straight(source + y * stride + x * 4, color + (y * width + x) * 3);
+    });
     int w = (int)width, h = (int)height;
     in_rows(height, ^(size_t first, size_t end) {
         for (int y = (int)first; y < (int)end; ++y) {
