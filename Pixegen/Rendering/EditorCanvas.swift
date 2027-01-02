@@ -2049,6 +2049,8 @@ final class CanvasView: NSView {
     /// A right-click that isn't sizing a brush: the menu for the layer under the pointer (see `CanvasContextMenu`).
     override func menu(for event: NSEvent) -> NSMenu? {
         guard !session.tool.isBrushTool, !session.showsBusy, let document = session.document else { return nil }
+        // Control-Option-drag spaces text off its path: not a right-click, though Control is down.
+        if session.tool == .pathSelection, event.type == .leftMouseDown, event.modifierFlags.isSuperset(of: [.control, .option]) { return nil }
         let point = convert(event.locationInWindow, from: nil)
         return CanvasContextMenu.menu(for: session, at: session.viewport.documentPoint(from: point, documentSize: document.size))
     }
@@ -2227,7 +2229,8 @@ final class CanvasView: NSView {
             // Points are easy to hit at any zoom: a few screen points either way.
             session.beginPathDrag(at: session.viewport.documentPoint(from: point, documentSize: document.size),
                                   tolerance: 5 / max(session.viewport.pointsPerPixel, 0.0001),
-                                  extend: event.modifierFlags.contains(.shift))
+                                  extend: event.modifierFlags.contains(.shift),
+                                  spacing: event.modifierFlags.isSuperset(of: [.control, .option]))
             synchronizeDisplay()
         } else if session.tool == .crop {
             beginCropDrag(at: point)

@@ -39,4 +39,27 @@ struct PathEditingTests {
         let square = ring(4, radius: 100)
         #expect(PathSimplifier.simplified(square) == square)
     }
+
+    @Test func controlOptionDraggingTextOnAPathMovesItOffThePath() throws {
+        let session = EditorSession()
+        session.createDocument(width: 400, height: 300, emptyLayer: true)
+        let path = ShapeOutline.Subpath(closed: false, knots: [ShapeOutline.Knot(anchor: CGPoint(x: 50, y: 150)),
+                                                               ShapeOutline.Knot(anchor: CGPoint(x: 350, y: 150))])
+        session.beginTextOnPath(path, at: 20)
+        var draft = try #require(session.textDraft)
+        draft.style.content = "Pixegen"
+        #expect(session.applyText(draft))
+        session.selectTool(.pathSelection)
+        let count = session.history.undoCount
+        func drag(to y: CGFloat) {
+            session.beginPathDrag(at: CGPoint(x: 80, y: 150), tolerance: 5, extend: false, spacing: true)
+            session.dragPath(to: CGPoint(x: 80, y: y), breaksHandle: false)
+            session.endPathDrag()
+        }
+        drag(to: 120)
+        #expect(session.activeLayer?.liveText?.style.path?.offset == 30)
+        #expect(session.history.undoCount == count + 1)
+        drag(to: 190)
+        #expect(session.activeLayer?.liveText?.style.path?.offset == -10)
+    }
 }
