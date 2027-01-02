@@ -9,6 +9,21 @@ nonisolated enum FilterKind: String, CaseIterable, Sendable {
     case motionBlur = "Motion Blur"
     case progressiveBlur = "Progressive Blur"
     case addNoise = "Add Noise"
+    case despeckle = "Despeckle"
+    case dustAndScratches = "Dust & Scratches"
+    case median = "Median"
+    case reduceNoise = "Reduce Noise"
+    case colorHalftone = "Color Halftone"
+    case crystallize = "Crystallize"
+    case facet = "Facet"
+    case fragment = "Fragment"
+    case mezzotint = "Mezzotint"
+    case mosaic = "Mosaic"
+    case pointillize = "Pointillize"
+    case clouds = "Clouds"
+    case differenceClouds = "Difference Clouds"
+    case fibers = "Fibers"
+    case lensFlare = "Lens Flare"
     case vignette = "Vignette"
     case bloomGlow = "Bloom / Glow"
     case dither = "Dither"
@@ -37,7 +52,7 @@ nonisolated enum FilterKind: String, CaseIterable, Sendable {
     }
     /// Filters whose output channels each depend on all three input channels (Camera Raw's color, and the ones that work
     /// from brightness), which a 16-bit layer runs the slower, channel-by-channel way (`DeepLayer.run`).
-    var mixesChannels: Bool { self == .cameraRaw || self == .tonalContrast || self == .scanlines }
+    var mixesChannels: Bool { self == .cameraRaw || self == .tonalContrast || self == .scanlines || self == .reduceNoise }
     /// For the color adjustments whose channels mix, their color lookup, to apply to a 16-bit layer
     /// (`LayerAdjustment.sixteenBitLookup`); nil for the rest.
     func sixteenBitLookup(_ settings: FilterSettings) -> (cube: Data, dimension: Int)? {
@@ -122,6 +137,7 @@ nonisolated struct FilterSettings: Equatable, Sendable {
     var colorBalance = ColorBalanceSettings()
     var dither = DitherSettings()
     var scanlines = ScanlinesSettings()
+    var more = MoreFilterSettings()
     var cameraRaw = CameraRawSettings()
     /// Remove Background: Basic is the quick subject mask; Advanced refines it (see the three settings below).
     var backgroundQuality: BackgroundQuality = .basic
@@ -164,6 +180,7 @@ nonisolated struct FilterSettings: Equatable, Sendable {
         result.grain = grain.normalized
         result.dither = dither.normalized
         result.scanlines = scanlines.normalized
+        result.more = more.normalized
         result.rimLight = rimLight.normalized
         result.volumetric = volumetric.normalized
         result.cameraRaw = cameraRaw.normalized
@@ -284,6 +301,9 @@ nonisolated enum PixelFilter {
         case .grain: image = try settings.grain.apply(job.image, unitsPerPixel: 1 / job.scale, seed: job.seed)
         case .dither: image = try settings.dither.apply(job.image)
         case .scanlines: image = try settings.scanlines.apply(job.image)
+        case .despeckle, .dustAndScratches, .median, .reduceNoise, .colorHalftone, .crystallize, .facet, .fragment, .mezzotint,
+             .mosaic, .pointillize, .clouds, .differenceClouds, .fibers, .lensFlare:
+            image = try runMore(job, settings: settings.more)
         case .removeBackground:
             image = try SubjectRemoval.run(job.image, settings: settings)
         case .contentAwareFill:
@@ -642,7 +662,9 @@ final class FilterEdit {
         let mapping = BrushRaster.pixelToDocument(placed, width: source.width, height: source.height)
         // Camera Raw keeps native detail throughout slider drags. Noise, grain, dither and scanlines also need
         // full-size pixels: made on a smaller copy they would look coarser once enlarged.
-        let factor = [.cameraRaw, .addNoise, .grain, .dither, .scanlines, .contentAwareFill, .removeBackground].contains(kind)
+        let fullSize: [FilterKind] = [.cameraRaw, .addNoise, .grain, .dither, .scanlines, .contentAwareFill, .removeBackground]
+        // Pixelate and Noise count in pixels too; only Lens Flare looks the same made smaller.
+        let factor = fullSize.contains(kind) || (kind.menu != nil && kind != .lensFlare)
             ? 1 : min(1, previewLimit / CGFloat(max(source.width, source.height)))
         guard factor < 1 else { return (mapping, source, 1, mapping) }
         let w = max(1, Int(CGFloat(source.width) * factor)), h = max(1, Int(CGFloat(source.height) * factor))
@@ -708,13 +730,23 @@ final class FilterEdit {
 }
 
 extension EditorSession {
+    /// Whether the Filter menu's `kind` can run on the active layer: some also start an empty one.
+    func canApply(_ kind: FilterKind) -> Bool { kind == .vignette || kind.isRender ? canVignette : canAdjustColors }
+
+    /// A filter chosen from the menu: its panel, or for one with no settings, the result.
+    func chooseFilter(_ kind: FilterKind) {
+        guard kind.appliesAtOnce else { beginFilter(kind); return }
+        guard canApply(kind) else { NSSound.beep(); return }
+        Task { await applyFilter(kind) }
+    }
+
     var canContentAwareFill: Bool {
         canAdjustColors && !isMaskSelected && selection?.isEmpty == false && filterEdit == nil && hueSaturation == nil
     }
     /// `repeating` is Last Filter: the settings go on as they are, without a preview or the panel.
     func beginFilter(_ kind: FilterKind, repeating: Bool = false) {
         if kind == .contentAwareFill && !canContentAwareFill { return }
-        guard filterEdit == nil, hueSaturation == nil, kind == .vignette ? canVignette : canAdjustColors else { NSSound.beep(); return }
+        guard filterEdit == nil, hueSaturation == nil, canApply(kind) else { NSSound.beep(); return }
         if gradientEdit != nil {
             Task { await commitGradient(); beginFilter(kind) }
             return
@@ -751,6 +783,15 @@ extension EditorSession {
                 settings.volumetric.center = VolumetricLighting.brightestPoint(in: image)
                     .applying(BrushRaster.pixelToDocument(layer.transform, width: image.width, height: image.height))
             }
+            settings.more.foreground = AdjustmentColor(foregroundColor)
+            settings.more.background = AdjustmentColor(backgroundColor)
+            // Lens Flare starts up and to the left of the middle of what shows of the layer.
+            if kind == .lensFlare, !repeating {
+                let shown = startedEmpty ? CGRect(origin: .zero, size: document.size)
+                    : CGRect(origin: layer.transform.origin, size: layer.transform.size).intersection(CGRect(origin: .zero, size: document.size))
+                let area = shown.isNull || shown.isEmpty ? CGRect(origin: .zero, size: document.size) : shown
+                settings.more.flareCenter = CGPoint(x: area.minX + area.width * 0.4, y: area.minY + area.height * 0.4)
+            }
             // Gradient Map starts from the foreground and background colors, as in Photoshop.
             if kind == .gradientMap {
                 settings.gradientMap = GradientMapSettings(shadows: AdjustmentColor(foregroundColor), highlights: AdjustmentColor(backgroundColor))
@@ -758,7 +799,7 @@ extension EditorSession {
             // Content-Aware Fill extends the layer over any of the selection on the canvas past its edge; Vignette on
             // an empty layer covers the whole canvas, which it frames and fills.
             let canvas = CGRect(origin: .zero, size: document.size)
-            let fillsCanvas = kind == .vignette && startedEmpty
+            let fillsCanvas = kind.fillsCanvas || (kind == .vignette || kind.isRender) && startedEmpty
             let area = kind == .contentAwareFill
                 ? selection.map { $0.path.boundingBoxOfPath.intersection(canvas) }.flatMap { $0.isNull || $0.isEmpty ? nil : $0 }
                 : fillsCanvas ? canvas : nil
@@ -807,16 +848,29 @@ extension EditorSession {
     /// Filter › Last Filter (⌘F): the last filter applied, again, with the same settings and no panel, as in Photoshop.
     var canRepeatLastFilter: Bool {
         guard let lastFilter, filterEdit == nil, hueSaturation == nil else { return false }
-        return lastFilter == .vignette ? canVignette : canAdjustColors
+        return canApply(lastFilter)
     }
     func repeatLastFilter() async {
         guard let kind = lastFilter, canRepeatLastFilter else { NSSound.beep(); return }
+        await applyFilter(kind)
+    }
+
+    /// `kind` applied straight away with the settings it last had, without a panel.
+    func applyFilter(_ kind: FilterKind) async {
         if gradientEdit != nil { await commitGradient() }
         beginFilter(kind, repeating: true)
         guard let edit = filterEdit, edit.repeating else { return }
         await commitFilter()
         // Nothing to apply (a zero amount), or it couldn't be: don't leave it open with no panel to close it.
         if filterEdit === edit { cancelFilter() }
+    }
+
+    /// Lens Flare's center, clicked or dragged on the canvas (document coordinates).
+    func moveLensFlare(to point: CGPoint) {
+        guard let edit = filterEdit, edit.kind == .lensFlare, !edit.committing else { return }
+        var settings = edit.settings
+        settings.more.flareCenter = point
+        updateFilter(settings, preview: edit.preview)
     }
 
     /// Volumetric Light's light, clicked or dragged on the canvas (document coordinates).
@@ -998,6 +1052,7 @@ extension EditorSession {
             // result is a few levels by design (three runs read between would mix its patterns into colors); Remove
             // Background would find the subject three times over.
             let rasterizes = edit.kind == .contentAwareFill || edit.kind == .dither || edit.kind == .removeBackground
+                || edit.kind.needsEightBits
             let deep = rasterizes ? nil : try DeepLayer.flattened(edit.original)
             let deepGrid = keepsOutline ? nil : edit.grownImage.flatMap { grownImage in
                 edit.grownInside.map { (size: CGSize(width: grownImage.width, height: grownImage.height), inside: $0) }

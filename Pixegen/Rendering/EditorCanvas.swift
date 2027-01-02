@@ -123,6 +123,7 @@ final class CanvasView: NSView {
     /// The end of Progressive Blur's line being dragged, while its panel is open.
     private var progressiveDrag: GradientHandle?
     /// Volumetric Light's light being dragged on the canvas.
+    private var lensFlareDrag = false
     private var volumetricDrag = false
     private var antsTimer: Timer?
     private var modifierMonitor: Any?
@@ -2124,6 +2125,12 @@ final class CanvasView: NSView {
             synchronizeDisplay()
             return
         }
+        if session.filterEdit?.kind == .lensFlare, session.eyedropper == nil, !spaceHeld, let document = session.document {
+            session.moveLensFlare(to: session.viewport.documentPoint(from: point, documentSize: document.size))
+            lensFlareDrag = true
+            synchronizeDisplay()
+            return
+        }
         if session.levels?.sampleMode != nil, !spaceHeld, let document = session.document {
             session.sampleLevels(at: session.viewport.documentPoint(from: point, documentSize: document.size))
             FloatingPanelController.refocus(NSUserInterfaceItemIdentifier("levelsPanel"))
@@ -2246,6 +2253,11 @@ final class CanvasView: NSView {
         }
         if session.filterEdit?.cameraRawDrag != nil, let document = session.document {
             session.dragCameraRaw(to: session.viewport.documentPoint(from: point, documentSize: document.size))
+            return
+        }
+        if lensFlareDrag, let document = session.document {
+            session.moveLensFlare(to: session.viewport.documentPoint(from: point, documentSize: document.size))
+            synchronizeDisplay()
             return
         }
         if volumetricDrag, let document = session.document {
@@ -2498,6 +2510,11 @@ final class CanvasView: NSView {
         window?.invalidateCursorRects(for: self)
     }
     override func mouseUp(with event: NSEvent) {
+        if lensFlareDrag {
+            lensFlareDrag = false
+            FloatingPanelController.refocus(NSUserInterfaceItemIdentifier("filterPanel"))
+            return
+        }
         if volumetricDrag {
             volumetricDrag = false
             FloatingPanelController.refocus(NSUserInterfaceItemIdentifier("filterPanel"))

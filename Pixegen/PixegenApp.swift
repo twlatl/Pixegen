@@ -372,9 +372,18 @@ struct PixegenApp: App {
                         // ⌃⌘F, as in Photoshop; ⌘F is the command palette.
                         .configuredKeyboardShortcut("f", modifiers: [.command, .control]).disabled(!session.canRepeatLastFilter)
                     Divider()
-                    ForEach(FilterKind.allCases.filter { $0 != .contentAwareFill && !$0.isImageAdjustment }, id: \.self) { kind in
-                        Button("\(kind.rawValue)…") { session.beginFilter(kind) }
-                            .disabled(!(kind == .vignette ? session.canVignette : session.canAdjustColors) || session.hueSaturation != nil)
+                    ForEach(FilterMenu.allCases, id: \.self) { menu in
+                        Menu(menu.rawValue) {
+                            ForEach(menu.filters, id: \.self) { kind in
+                                Button(kind.menuTitle) { session.chooseFilter(kind) }
+                                    .disabled(!session.canApply(kind) || session.hueSaturation != nil)
+                            }
+                        }
+                    }
+                    Divider()
+                    ForEach(FilterKind.allCases.filter { $0 != .contentAwareFill && !$0.isImageAdjustment && $0.menu == nil }, id: \.self) { kind in
+                        Button(kind.menuTitle) { session.chooseFilter(kind) }
+                            .disabled(!session.canApply(kind) || session.hueSaturation != nil)
                     }
                 }
                 CommandMenu("Layer") {

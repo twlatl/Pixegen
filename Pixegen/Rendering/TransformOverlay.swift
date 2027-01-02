@@ -102,6 +102,13 @@ final class TransformOverlay: NSView {
         return session.viewport.viewPoint(from: center, documentSize: document.size)
     }
 
+    /// Lens Flare's center in view coordinates while its panel is open.
+    var lensFlare: CGPoint? {
+        guard let edit = session.filterEdit, edit.kind == .lensFlare,
+              let center = edit.settings.more.flareCenter, let document = session.document else { return nil }
+        return session.viewport.viewPoint(from: center, documentSize: document.size)
+    }
+
     /// A crosshair in a ring, where Volumetric Light's light is.
     private func drawLightMarker(_ center: CGPoint) {
         guard let context = NSGraphicsContext.current?.cgContext else { return }
@@ -214,7 +221,7 @@ final class TransformOverlay: NSView {
         drawGuides()
         if session.exportPanelOpen { drawSlices() }
         if let line = progressiveLine { drawProgressiveLine(line) }
-        if let center = volumetricLight { drawLightMarker(center) }
+        if let center = volumetricLight ?? lensFlare { drawLightMarker(center) }
         else if session.tool == .crop { drawCrop() }
         else if let line = gradientLine { drawGradientLine(line) }
         else { drawTransformHandles() }
