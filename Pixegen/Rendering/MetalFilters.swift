@@ -439,19 +439,34 @@ kernel void clouds(device const uchar4 *source [[buffer(0)]], device uchar4 *des
     destination[i] = stored(value, 255);
 }
 
+static float alongCurve(float at, constant float2 *points, int count) {
+    if (at <= points[0].x) return points[0].y;
+    for (int i = 1; i < count; ++i)
+        if (at <= points[i].x) return mix(points[i - 1].y, points[i].y, (at - points[i - 1].x) / (points[i].x - points[i - 1].x));
+    return points[count - 1].y;
+}
+constant float2 fiberWidths[] = { {1, 14}, {20, 11}, {40, 6}, {60, 3}, {64, 2.8f} };
+constant float2 fiberLengths[] = { {1, 220}, {20, 90}, {40, 30}, {60, 11}, {64, 10} };
+constant float2 fiberContrasts[] = { {1, 0.16f}, {8, 1}, {20, 1.9f}, {40, 2.3f}, {64, 3.2f} };
+constant float2 fiberShares[] = { {1, 0.03f}, {6, 0.3f}, {14, 0.5f}, {64, 0.5f} };
+
 kernel void fibers(device uchar4 *destination [[buffer(0)]], constant Parameters &p [[buffer(1)]],
                    uint2 at [[thread_position_in_grid]]) {
-    float variance = p.values.x, strength = p.values.y;
-    float len = 420.0f / (3 + variance), thickness = max(1.2f, 5.0f / sqrt(strength));
-    float contrast = 1.5f + variance / 20.0f, x = at.x, y = at.y;
-    float fray = (valueNoise(x / 3.0f, y / 3.0f, p.seed ^ 0x51U) - 0.5f) * (1.5f + 8.0f / strength);
-    float fx = x + fray;
-    float strands = valueNoise(fx / thickness, y / (len * 0.5f), p.seed ^ 0x11U);
-    float bundles = valueNoise(fx / (thickness * 5), y / (len * 2), p.seed ^ 0x22U);
-    float clumps = valueNoise(fx / (thickness * 22), y / (len * 5), p.seed ^ 0x33U);
-    float grain = valueNoise(fx / 1.2f, y / (2.0f + 12.0f / strength), p.seed ^ 0x44U);
-    float v = strands * 0.38f + bundles * 0.24f + clumps * 0.2f + grain * 0.18f;
-    float t = clampUnit((v - 0.5f) * contrast * 1.5f + 0.5f);
+    float variance = p.values.x, hairs = clampUnit((p.values.y - 1) / 19.0f);
+    float wide = alongCurve(variance, fiberWidths, 5), tall = alongCurve(variance, fiberLengths, 5);
+    wide += (1.0f - wide) * hairs;
+    tall += (max(16.0f, tall * 0.5f) - tall) * hairs;
+    float contrast = alongCurve(variance, fiberContrasts, 5) * (1 + hairs * 0.4f), share = alongCurve(variance, fiberShares, 4);
+    float x = at.x, y = at.y;
+    float fx = x + (valueNoise(x / 3.0f, y / 3.0f, p.seed ^ 0x51U) - 0.5f) * (3.0f - 2.4f * hairs);
+    float strands = valueNoise(fx / wide, y / tall, p.seed ^ 0x11U);
+    float finer = valueNoise(fx / max(1.0f, wide * 0.4f), y / max(2.0f, tall * 0.35f), p.seed ^ 0x22U);
+    float clumps = valueNoise(fx / (wide * 4 + 6), y / (tall * 2), p.seed ^ 0x33U);
+    float tufts = valueNoise(fx / 3.0f, y / 6.0f, p.seed ^ 0x55U);
+    float grain = valueNoise(fx / 1.1f, y / 2.0f, p.seed ^ 0x44U);
+    float v = strands * (0.31f + 0.34f * hairs) + finer * 0.18f + clumps * (0.2f - 0.12f * hairs)
+        + tufts * (0.17f - 0.14f * hairs) + grain * (0.14f - 0.02f * hairs);
+    float t = clampUnit(share + (v - 0.5f) * contrast * (share < 0.2f ? 1.0f : 1.35f));
     float3 back = p.background.rgb * 255;
     destination[at.y * p.width + at.x] = stored(back + (p.foreground.rgb * 255 - back) * t, 255);
 }

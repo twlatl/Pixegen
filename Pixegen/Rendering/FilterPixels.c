@@ -458,26 +458,45 @@ void filter_clouds(const uint8_t *source, uint8_t *destination, size_t width, si
     });
 }
 
+// `value` at `at`, on a line through `points` (pairs of a setting and what it gives), held past its ends.
+static float along_curve(float at, const float (*points)[2], int count) {
+    if (at <= points[0][0]) return points[0][1];
+    for (int i = 1; i < count; ++i)
+        if (at <= points[i][0])
+            return points[i - 1][1] + (points[i][1] - points[i - 1][1]) * (at - points[i - 1][0]) / (points[i][0] - points[i - 1][0]);
+    return points[count - 1][1];
+}
+
 void filter_fibers(uint8_t *destination, size_t width, size_t height, size_t stride, float variance, float strength,
                    const float *foreground, const float *background, uint32_t seed) {
     float inks[6];
     for (int c = 0; c < 3; ++c) { inks[c] = foreground[c] * 255; inks[c + 3] = background[c] * 255; }
     const float *ink = inks;
-    // Low variance draws long streaks of color; high, short ones. Strength tightens each fiber from a loose weave.
-    float length = 420.0f / (3 + variance), thickness = fmaxf(1.2f, 5.0f / sqrtf(strength));
-    float contrast = 1.5f + variance / 20.0f;
+    // As Photoshop's behaves: at variance 1 a pale wash of long soft streaks, hardly any foreground in it; by 20 half
+    // foreground, mottled and streaked; from there the fibers get shorter, finer and harder edged. Strength draws them
+    // out into thin separate hairs, and has done all it does by about 20.
+    static const float widths[][2] = {{1, 14}, {20, 11}, {40, 6}, {60, 3}, {64, 2.8f}};
+    static const float lengths[][2] = {{1, 220}, {20, 90}, {40, 30}, {60, 11}, {64, 10}};
+    static const float contrasts[][2] = {{1, 0.16f}, {8, 1}, {20, 1.9f}, {40, 2.3f}, {64, 3.2f}};
+    static const float shares[][2] = {{1, 0.03f}, {6, 0.3f}, {14, 0.5f}, {64, 0.5f}};
+    float hairs = clamp_unit((strength - 1) / 19.0f);
+    float wide = along_curve(variance, widths, 5), tall = along_curve(variance, lengths, 5);
+    wide += (1.0f - wide) * hairs;
+    tall += (fmaxf(16, tall * 0.5f) - tall) * hairs;
+    float contrast = along_curve(variance, contrasts, 5) * (1 + hairs * 0.4f), share = along_curve(variance, shares, 4);
     in_rows(height, ^(size_t first, size_t end) {
         for (size_t y = first; y < end; ++y)
             for (size_t x = 0; x < width; ++x) {
                 // Nudged sideways by fine noise, which frays the edges of the fibers.
-                float fray = (value_noise(x / 3.0f, y / 3.0f, seed ^ 0x51U) - 0.5f) * (1.5f + 8.0f / strength);
-                float fx = x + fray;
-                float fibers = value_noise(fx / thickness, y / (length * 0.5f), seed ^ 0x11U);
-                float bundles = value_noise(fx / (thickness * 5), y / (length * 2), seed ^ 0x22U);
-                float clumps = value_noise(fx / (thickness * 22), y / (length * 5), seed ^ 0x33U);
-                float grain = value_noise(fx / 1.2f, y / (2.0f + 12.0f / strength), seed ^ 0x44U);
-                float v = fibers * 0.38f + bundles * 0.24f + clumps * 0.2f + grain * 0.18f;
-                float t = clamp_unit((v - 0.5f) * contrast * 1.5f + 0.5f);
+                float fx = x + (value_noise(x / 3.0f, y / 3.0f, seed ^ 0x51U) - 0.5f) * (3.0f - 2.4f * hairs);
+                float strands = value_noise(fx / wide, y / tall, seed ^ 0x11U);
+                float finer = value_noise(fx / fmaxf(1, wide * 0.4f), y / fmaxf(2, tall * 0.35f), seed ^ 0x22U);
+                float clumps = value_noise(fx / (wide * 4 + 6), y / (tall * 2), seed ^ 0x33U);
+                float tufts = value_noise(fx / 3.0f, y / 6.0f, seed ^ 0x55U);
+                float grain = value_noise(fx / 1.1f, y / 2.0f, seed ^ 0x44U);
+                float v = strands * (0.31f + 0.34f * hairs) + finer * 0.18f + clumps * (0.2f - 0.12f * hairs)
+                    + tufts * (0.17f - 0.14f * hairs) + grain * (0.14f - 0.02f * hairs);
+                float t = clamp_unit(share + (v - 0.5f) * contrast * (share < 0.2f ? 1 : 1.35f));
                 store(destination + y * stride + x * 4, ink[3] + (ink[0] - ink[3]) * t, ink[4] + (ink[1] - ink[4]) * t,
                       ink[5] + (ink[2] - ink[5]) * t, 255);
             }

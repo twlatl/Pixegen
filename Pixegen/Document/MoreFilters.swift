@@ -3,8 +3,8 @@ import CoreGraphics
 /// The Filter menu's submenus.
 nonisolated enum FilterMenu: String, CaseIterable, Sendable {
     case noise = "Noise"
-    case pixelate = "Pixelate"
     case render = "Render"
+    case pixelate = "Pixelate"
 
     var filters: [FilterKind] {
         switch self {

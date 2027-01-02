@@ -52,4 +52,18 @@ struct MetalFilterTests {
         // A dot's edge or a threshold can land either side on a rounding; nothing more than that.
         #expect(off <= differences.count / 500, "\(kind.rawValue): \(off) of \(differences.count) values differ, worst \(differences.max() ?? 0)")
     }
+
+    /// Photoshop's Fibers at its lowest settings is a pale wash, hardly any foreground; higher Variance is half and half.
+    @Test(arguments: [(1.0, 1.0, 235.0...255.0), (20, 1, 100.0...160.0), (64, 20, 100.0...160.0)])
+    func fibersGoFromAPaleWashToHardHairs(variance: Double, strength: Double, expected: ClosedRange<Double>) throws {
+        var more = MoreFilterSettings()
+        more.variance = variance; more.fiberStrength = strength
+        more.foreground = AdjustmentColor(red: 0, green: 0, blue: 0)
+        more.background = AdjustmentColor(red: 1, green: 1, blue: 1)
+        let job = FilterJob(kind: .fibers, image: try source(256, 256), settings: FilterSettings(), scale: 1, selection: nil,
+                            mapping: .identity, seed: 7)
+        let drawn = try pixels(PixelFilter.runMore(job, settings: more))
+        let mean = Double(stride(from: 0, to: drawn.count, by: 4).reduce(0) { $0 + Int(drawn[$1]) }) / Double(drawn.count / 4)
+        #expect(expected.contains(mean), "mean \(mean)")
+    }
 }
